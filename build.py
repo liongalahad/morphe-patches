@@ -47,7 +47,7 @@ def input_tree(app, source, cache):
     return archive
 
 
-def stage(work, nuvio, stremio, version):
+def stage(work, nuvio, stremio, version, stremio_source):
     work.mkdir(parents=True)
     for filename in ("gradlew", "gradlew.bat", "settings.gradle.kts", "gradle.properties"):
         shutil.copy2(stremio / filename, work / filename)
@@ -64,7 +64,8 @@ def stage(work, nuvio, stremio, version):
     content = content.replace("Stremio Morphe Patches", "Liongalahad TV Morphe Patches")
     content = content.replace("Morphe patches for the official Stremio Android TV application",
                               "Morphe patches for NuvioTV and Stremio on Android TV")
-    content = content.replace("liongalahad/liongalahad-stremio-morphe-patches", SOURCE_REPOSITORY)
+    content = re.sub(r"liongalahad/(?:liongalahad-stremio-morphe-patches|stremio-androidTV-morphe-patches)",
+                     SOURCE_REPOSITORY, content)
     build.write_text(content, encoding="utf-8")
 
     for module in sorted((stremio / "patches").iterdir()):
@@ -72,6 +73,25 @@ def stage(work, nuvio, stremio, version):
             for folder in ("morphe/src/main", "src"):
                 if (module / folder).is_dir():
                     copy_tree(module / folder, patches / module.name / folder)
+
+    clone_patch, = (patches / "side-by-side-installation/morphe").rglob("Patch.kt")
+    text = clone_patch.read_text(encoding="utf-8")
+    clone_name = stremio_source["clonePatchName"]
+    text, count = re.subn(r'\bname = "Side-by-side installation"', f'name = "{clone_name}"', text)
+    if count != 1:
+        raise ValueError("Could not assign the Stremio clone patch a unique name")
+    clone_patch.write_text(text, encoding="utf-8")
+
+    constants, = (patches / "src/main/kotlin/io/github/liongalahad/stremio").rglob("Constants.kt")
+    text = constants.read_text(encoding="utf-8")
+    target = stremio_source["readyTarget"]
+    target_start = rf'(version = "{re.escape(target)}",(?:(?!AppTarget\().)*?)'
+    text, count = re.subn(target_start + r'^\s*isExperimental = true,\n', r'\1', text,
+                          flags=re.DOTALL | re.MULTILINE)
+    if count != 1:
+        raise ValueError(f"Expected one experimental flag on Stremio {target}")
+    text = text.replace(f'Stremio Android TV {target} test build', f'Official Stremio Android TV {target} APK')
+    constants.write_text(text, encoding="utf-8")
 
     for name, source in (("nuviotv", nuvio), ("stremio", stremio)):
         extension = source / "extensions/extension"
@@ -92,6 +112,8 @@ def verify(work, version, sources):
 
     patch_list = work / "patches-list.json"
     patches = json.loads(patch_list.read_text(encoding="utf-8"))["patches"]
+    if len({patch["name"] for patch in patches}) != len(patches):
+        raise ValueError("Each patch name must be unique across the combined bundle")
     for source in sources.values():
         package = source["package"]
         actual = sorted(patch["name"] for patch in patches if
@@ -106,12 +128,22 @@ def verify(work, version, sources):
         package = patch["compatiblePackages"][0]["packageName"]
         source = next(source for source in sources.values() if source["package"] == package)
         original = next(item for item in source["patch_list"] if item["name"] == patch["name"])
-        if any(patch[key] != original[key] for key in ("compatiblePackages", "default", "options")):
-            raise ValueError(f"Compatibility, defaults or options changed for {package} / {patch['name']}")
+        if any(patch[key] != original[key] for key in ("default", "options")):
+            raise ValueError(f"Defaults or options changed for {package} / {patch['name']}")
+        compatibility = patch["compatiblePackages"][0]
+        if package == sources["stremio"]["package"]:
+            reference = original["compatiblePackages"][0]
+            expected_codes = source["version_codes"]
+            actual_codes = {target["version"]: target["versionCodes"] for target in compatibility["targets"]}
+            if (actual_codes != expected_codes or any(target["isExperimental"] for target in compatibility["targets"])
+                    or any(compatibility[key] != reference[key] for key in ("signatures", "apkFileType", "name"))):
+                raise ValueError(f"Stremio compatibility changed unexpectedly for {patch['name']}")
+        elif patch["compatiblePackages"] != original["compatiblePackages"]:
+            raise ValueError(f"NuvioTV compatibility changed unexpectedly for {patch['name']}")
 
     metadata = {
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
-        "description": "Five patches for NuvioTV 1.1.1 and three for Stremio Android TV 1.10.4.",
+        "description": "Beta patches for NuvioTV 1.1.1 and Stremio Android TV 1.13.1 and 1.10.4.",
         "download_url": f"https://github.com/{SOURCE_REPOSITORY}/releases/download/v{version}/{bundle.name}",
         "signature_download_url": "",
         "version": version,
@@ -128,16 +160,26 @@ def main():
     parser.add_argument("--stage-only", action="store_true")
     parser.add_argument("--verify-only", action="store_true")
     args = parser.parse_args()
-    if not re.fullmatch(r"\d+\.\d+\.\d+-beta\.\d+", args.version):
-        parser.error("Expected a prerelease version such as 1.0.0-beta.1")
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-beta\.\d+)?", args.version):
+        parser.error("Expected a version such as 1.2.0 or 1.2.0-beta.1")
 
     sources = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
     trees = {app: input_tree(app, source, args.cache) for app, source in sources.items()}
     for app, source in sources.items():
-        source["patch_list"] = json.loads((trees[app] / "patches-list.json").read_text(encoding="utf-8"))["patches"]
+        catalogue = json.loads((trees[app] / "patches-list.json").read_text(encoding="utf-8"))["patches"]
+        source["patch_list"] = [patch for patch in catalogue
+                                if [target["packageName"] for target in patch["compatiblePackages"]] == [source["package"]]]
+    stremio = sources["stremio"]
+    for patch in stremio["patch_list"]:
+        if patch["name"] == "Side-by-side installation":
+            patch["name"] = stremio["clonePatchName"]
+    stremio["version_codes"] = {}
+    assets = json.loads((trees["stremio"] / "checksums.json").read_text(encoding="utf-8"))["assets"]
+    for asset in assets.values():
+        stremio["version_codes"].setdefault(asset["version"], {})[asset["abi"].upper().replace("-", "_")] = asset["versionCode"]
 
     if not args.verify_only:
-        stage(args.work, trees["nuviotv"], trees["stremio"], args.version)
+        stage(args.work, trees["nuviotv"], trees["stremio"], args.version, stremio)
         if args.stage_only:
             return
         wrapper = ["cmd", "/c", "gradlew.bat"] if os.name == "nt" else ["sh", "./gradlew"]

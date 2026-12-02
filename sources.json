@@ -8,9 +8,10 @@
   },
   "stremio": {
     "repository": "liongalahad/liongalahad-stremio-morphe-patches",
-    "commit": "ee049dbefb4dcdb364942fd5665a49dedb9d25cb",
-    "release": "v1.0.0-dev.2",
+    "commit": "9e409ce4b0f40e6ee13d11840aedf5a9208ffecc",
     "package": "com.stremio.one",
-    "patches": 3
+    "patches": 3,
+    "readyTarget": "1.13.1",
+    "clonePatchName": "Stremio side-by-side installation"
   }
 }
