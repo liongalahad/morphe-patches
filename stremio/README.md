@@ -1,13 +1,13 @@
 # Stremio for Android TV - Morphe Patches
 
-> This source downloads the [combined 1.2.0 beta](https://github.com/liongalahad/morphe-patches/releases/tag/v1.2.0) for Stremio Android TV and NuvioTV. [Add the combined source](https://morphe.software/add-source?github=liongalahad/morphe-patches) for regular-feed updates. Keep one patch source enabled if you added more than one of these links.
+Stremio development and releases are part of the [combined Morphe patches project](../README.md). Run the local development commands below from this directory.
 
 Public Morphe patch source for the official Stremio Android TV application. The three source patches target `com.stremio.one`. The combined beta supports versions 1.13.1 and 1.10.4.
 
 This repository distributes patch code and `.mpp` bundles. It never distributes original, decoded, rebuilt, signed, patched, or otherwise modified Stremio APKs.
 
 > [!WARNING]
-> **All patches in this repository are prerelease work in progress.** They are not fully tested and may disrupt Stremio features, account state, or addon configuration. Use them only if you understand and accept this risk. Testers can report bugs, regressions, or other malfunctions by [opening a GitHub issue](https://github.com/liongalahad/stremio-androidTV-morphe-patches/issues/new). Do not attach original, patched, or modified Stremio APKs, decoded files, signing material, screenshots, or device captures to an issue.
+> **These are beta patches.** Report bugs in the [combined issue tracker](https://github.com/liongalahad/morphe-patches/issues/new). Keep original and patched APKs, decoded files, signing material, screenshots and device captures out of issues.
 
 The suite adds a default-selected side-by-side identity, a local multi-account chooser, and remote-friendly installed-addon reordering. Each patch owns its runtime logic, fingerprints, transforms, documentation, and test evidence inside its own directory. Shared code is limited to generic infrastructure required by multiple patches.
 

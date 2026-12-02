@@ -39,7 +39,7 @@ private val mediaContentProviderPatch = bytecodePatch {
 
 @Suppress("unused")
 val sideBySideInstallationPatch = resourcePatch(
-    name = "Side-by-side installation",
+    name = "Stremio side-by-side installation",
     description = "Installs the patched app separately as Stremio Morphe instead of replacing official Stremio.",
     default = true
 ) {

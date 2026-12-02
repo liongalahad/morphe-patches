@@ -1,17 +1,10 @@
 {
   "nuviotv": {
-    "repository": "liongalahad/liongalahad-nuviotv-morphe-patches",
-    "commit": "05cfb52a70b85e320a89f346e1253c05881c5f76",
-    "release": "v1.0.0-beta.3",
     "package": "com.nuvio.tv",
     "patches": 5
   },
   "stremio": {
-    "repository": "liongalahad/liongalahad-stremio-morphe-patches",
-    "commit": "9e409ce4b0f40e6ee13d11840aedf5a9208ffecc",
     "package": "com.stremio.one",
-    "patches": 3,
-    "readyTarget": "1.13.1",
-    "clonePatchName": "Stremio side-by-side installation"
+    "patches": 3
   }
 }

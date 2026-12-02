@@ -1,5 +1,6 @@
-/inputs/
 /build/
+/local/
+/.codex-attachments/
 __pycache__/
 *.mpp
 *.apk

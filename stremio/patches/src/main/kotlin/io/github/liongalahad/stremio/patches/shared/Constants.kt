@@ -36,9 +36,8 @@ internal object Constants {
                     SupportedAbi.ARM64_V8A to 104445729,
                     SupportedAbi.X86_64 to 105494305
                 ),
-                isExperimental = true,
                 minSdk = 24,
-                description = "Stremio Android TV 1.13.1 test build"
+                description = "Official Stremio Android TV 1.13.1 APK"
             )
         )
     )

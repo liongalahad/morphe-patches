@@ -2,14 +2,18 @@ import java.util.jar.JarFile
 
 group = "io.github.liongalahad.stremio"
 
+val bundleSource = providers.gradleProperty("morpheBundleSource")
+    .getOrElse("https://github.com/liongalahad/morphe-patches")
+
 patches {
     about {
-        name = "Stremio Morphe Patches"
-        description = "Morphe patches for the official Stremio Android TV application"
-        source = "https://github.com/liongalahad/stremio-androidTV-morphe-patches"
+        name = providers.gradleProperty("morpheBundleName").getOrElse("Stremio Morphe Patches")
+        description = providers.gradleProperty("morpheBundleDescription")
+            .getOrElse("Morphe patches for the official Stremio Android TV application")
+        source = bundleSource
         author = "liongalahad"
-        contact = "https://github.com/liongalahad/stremio-androidTV-morphe-patches/issues"
-        website = "https://github.com/liongalahad/stremio-androidTV-morphe-patches"
+        contact = "$bundleSource/issues"
+        website = bundleSource
         license = "GPLv3"
     }
 }

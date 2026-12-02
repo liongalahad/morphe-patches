@@ -13,7 +13,9 @@ Open [Liongalahad TV Morphe Patches](https://morphe.software/add-source?github=l
 
 The original NuvioTV and Stremio links download the same combined bundle. Update your original card to get both apps. The original Stremio card uses its existing **Pre-release patches** setting. Switch to the new link to use the regular feed, and use **Copy selection from another bundle** in Expert mode to carry over saved choices. If you added more than one of these links, keep one card enabled to see a single patch source.
 
-The app-specific repositories own the patch code, compatibility gates and issue history. Report app-specific problems in the [NuvioTV issues](https://github.com/liongalahad/liongalahad-nuviotv-morphe-patches/issues) or [Stremio issues](https://github.com/liongalahad/liongalahad-stremio-morphe-patches/issues).
+## Development
+
+The [NuvioTV](nuviotv/) and [Stremio](stremio/) directories contain their patch code, app-specific tools, validation notes and Git histories. Work on `dev` in this repository and report problems in the [combined issue tracker](https://github.com/liongalahad/morphe-patches/issues). Both old repositories serve the saved Morphe links and retain their historical issues and releases.
 
 ## Build the combined bundle
 
@@ -23,6 +25,8 @@ Install Python 3.10 or later, JDK 21, and the Android SDK with platform 36. Set 
 python build.py --version 1.2.0 --work build/1.2.0
 ```
 
-`sources.json` pins the app-specific source commits. The build compiles one Android `.mpp` with the standard Morphe `buildAndroid` task, verifies both extension entries and Android DEX, and checks the patch counts, eligibility, defaults and options against the pinned inputs. The work directory receives `patches-list.json`, `patches-bundle.json` and the `.mpp` under `patches/build/libs/`. To build again, supply a fresh work directory.
+The build uses the checked-out app sources and compiles one Android `.mpp` with Morphe's `buildAndroid` task. It verifies both extensions and Android DEX, and checks package compatibility, unique patch names, defaults and options against the two app catalogues. `sources.json` defines the expected package and patch count for each app. If a change intentionally updates those expectations, refresh the relevant app's catalogue from its Gradle `:patches:generatePatchesList` task and update `sources.json` when the count changes. Run the app-specific commands from the app directories.
 
-Publish the `.mpp`, `patches-bundle.json`, `patches-list.json`, and SHA-256 checksums as GitHub release assets. Use the Beta label in the release title and publish the beta metadata to this repository's `main` and `dev` feeds. Copy the same metadata and checksums to the old source repos' active feeds, keeping the download URL pointed at this repository. Confirm every active feed loads the same Android bundle. Removing the Beta label requires physical Android TV acceptance for each app.
+The work directory receives `patches-list.json`, `patches-bundle.json` and the `.mpp` under `patches/build/libs/`. Use a fresh work directory for each build. GitHub Actions checks the combined Android bundle and runs the NuvioTV APK matrix for NuvioTV source changes.
+
+Publish the `.mpp`, `patches-bundle.json`, `patches-list.json`, and SHA-256 checksums as GitHub release assets. Use the Beta label in the release title and publish the beta metadata to this repository's `main` and `dev` feeds. Copy the metadata and checksums to NuvioTV's legacy `main` and `dev` feeds and Stremio's legacy `dev` feed, using the same download URL in every copy. Confirm every active feed loads the same Android bundle. Removing the Beta label requires physical Android TV acceptance for each app.

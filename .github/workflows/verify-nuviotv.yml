@@ -1,9 +1,17 @@
-name: CI
+name: Verify NuvioTV patches
 
 on:
   pull_request:
+    branches: [dev, main]
+    paths:
+      - 'nuviotv/**'
+      - '.github/workflows/verify-nuviotv.yml'
   push:
     branches: [dev, main]
+    paths:
+      - 'nuviotv/**'
+      - '.github/workflows/verify-nuviotv.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +21,9 @@ jobs:
   build-and-apply:
     name: build-and-apply (${{ matrix.target.name }})
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: nuviotv
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +45,7 @@ jobs:
             sha256: 8a208caa5e6e61516ea67c24c1638cbdb045012ef23b366d65f884d10afdaeb2
     env:
       GITHUB_ACTOR: liongalahad
+      GITHUB_TOKEN: ${{ github.token }}
       MORPHE_PACKAGES_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN }}
       TARGET_ABI: ${{ matrix.target.name }}
       TARGET_URL: ${{ matrix.target.url }}
@@ -58,7 +70,7 @@ jobs:
           ./gradlew.bat :patches:clean --no-daemon
           ./gradlew.bat :extensions:extension:test :extensions:extension:lintDebug :patches:test :patches:generatePatchesList --no-daemon
           $list = Get-Content patches-list.json -Raw | ConvertFrom-Json
-          $source = Get-Content patches-bundle.json -Raw | ConvertFrom-Json -DateKind String
+          $source = Get-Content ../patches-bundle.json -Raw | ConvertFrom-Json -DateKind String
           $sourceDate = [datetime]::MinValue
           if (-not [datetime]::TryParseExact(
               $source.created_at, "yyyy-MM-dd'T'HH:mm:ss",
@@ -82,7 +94,8 @@ jobs:
             foreach ($version in $targets) {
               if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Expected an exact stable NuvioTV version, got $version." }
               if (-not $verifiedTags.ContainsKey($version)) {
-                $release = Invoke-RestMethod "https://api.github.com/repos/NuvioMedia/NuvioTV/releases/tags/$version"
+                $release = Invoke-RestMethod "https://api.github.com/repos/NuvioMedia/NuvioTV/releases/tags/$version" `
+                  -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN" }
                 if ($release.draft -or $release.prerelease -or $release.tag_name -ne $version) { throw "Unsupported NuvioTV release $version." }
                 $verifiedTags[$version] = $release
               }
