@@ -1,0 +1,11 @@
+/inputs/
+/build/
+__pycache__/
+*.mpp
+*.apk
+*.apks
+*.apkm
+*.aab
+*.jks
+*.keystore
+*.log
