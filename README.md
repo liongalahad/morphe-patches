@@ -7,7 +7,7 @@ One Morphe Manager source for NuvioTV and Stremio on Android TV.
 | NuvioTV | `1.1.1` (`com.nuvio.tv`, build 1081) | Local media, local downloads, local storage subtitles, mark SDH subtitles, side-by-side installation |
 | Stremio Android TV | `1.10.4` (`com.stremio.one`) | Multi-account, addon reordering, side-by-side installation |
 
-Add [Liongalahad TV Morphe Patches](https://morphe.software/add-source?github=liongalahad/morphe-patches) in Morphe Manager. Open the source settings, enable **Pre-release patches**, and refresh the source. Manager lets you choose which apps to include. When you have also added the original app-specific sources, select this source when patching either app.
+Open [Liongalahad TV Morphe Patches](https://morphe.software/add-source?github=liongalahad/morphe-patches) in Morphe Manager, or enter `github.com/liongalahad/morphe-patches` under **Sources → Add**. Enable **Pre-release patches** when adding the source. If you have already added it, enable the setting on its source card and tap **Update**. Manager lets you choose which apps to include. When you have also added the original app-specific sources, select this source when patching either app.
 
 The app-specific repositories own the patch code, compatibility gates and issue history. Report app-specific problems in the [NuvioTV issues](https://github.com/liongalahad/liongalahad-nuviotv-morphe-patches/issues) or [Stremio issues](https://github.com/liongalahad/liongalahad-stremio-morphe-patches/issues).
 
@@ -21,4 +21,4 @@ python build.py --version 1.0.0-beta.1 --work build/beta.1
 
 `sources.json` pins the app-specific source commits. The build compiles one Android `.mpp` with the standard Morphe `buildAndroid` task, verifies both extension entries and Android DEX, and checks the patch counts, eligibility, defaults and options against the pinned inputs. The work directory receives `patches-list.json`, `patches-bundle.json` and the `.mpp` under `patches/build/libs/`. To build again, supply a fresh work directory.
 
-Publish only the Morphe bundle and release metadata. Confirm the public download shows both apps in Morphe Manager. Stable promotion requires physical Android TV acceptance for each app.
+Publish the `.mpp`, `patches-bundle.json`, `patches-list.json`, and SHA-256 checksums as GitHub release assets. Commit the generated JSON files to the root of `dev` so Manager can discover the prerelease. Confirm the GitHub source loads the public bundle and displays both apps with the expected patch counts. Stable promotion requires physical Android TV acceptance for each app.
