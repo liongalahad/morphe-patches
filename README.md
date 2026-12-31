@@ -22,7 +22,7 @@ See the [Sensibo guide](sensibo/) for setup and background permissions.
 
 ## Installation
 
-Open [Liongalahad Morphe Patches](https://morphe.software/add-source?github=liongalahad/morphe-patches) in Morphe Manager, or enter `github.com/liongalahad/morphe-patches` under **Sources → Add**. The shared source receives the combined bundle when it is released. Previously saved NuvioTV and Stremio source links use the legacy NuvioTV-only bundle.
+Open [Liongalahad Morphe Patches](https://morphe.software/add-source?github=liongalahad/morphe-patches) in Morphe Manager, or enter `github.com/liongalahad/morphe-patches` under **Sources → Add**. The shared source receives the combined bundle when it is released. At that release, previously saved NuvioTV and Stremio source links will point to the legacy NuvioTV-only bundle.
 
 ## Stremio support discontinued
 
