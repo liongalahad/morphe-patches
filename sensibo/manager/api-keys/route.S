@@ -256,3 +256,51 @@ picker_event:
     mov sp,x9
 skip_picker_event:
     ret
+
+// The generic NavigatorState.pop has already resolved its top RouteEntry in
+// x0, but has not changed its state. Both the toolbar and system Back use it.
+.balign 16
+.global before_picker_pop
+before_picker_pop:
+    adrp x16,key_callback
+    add x16,x16,:lo12:key_callback
+    ldar x16,[x16]
+    cbz x16,normal_pop
+    mov x9,sp
+    and x10,x15,#-16
+    mov sp,x10
+    stp x9,x15,[sp,#-32]!
+    stp x0,x30,[sp,#16]
+    mov w2,#8
+    blr x16
+    mov w3,w0
+    ldp x0,x30,[sp,#16]
+    ldp x9,x15,[sp],#32
+    mov sp,x9
+    cmp w3,#1
+    b.ne check_hidden
+    b pop_return          // Keep the outgoing picker frame frozen.
+check_hidden:
+    cmp w3,#2
+    b.ne normal_pop
+    // Only the now-hidden managed picker. TransitionRoute._controller is
+    // initialized on push. Duration.zero is an immutable old-space constant.
+    ldur w1,[x0,#7]
+    add x1,x1,x28,lsl #32
+    ldur w1,[x1,#55]
+    cmp w1,w22
+    b.eq normal_pop
+    add x1,x1,x28,lsl #32
+    ldr x3,[x27,#0x23a0]
+    stur w3,[x1,#43]      // AnimationController.reverseDuration
+normal_pop:
+    mov x1,x0
+    b pop_continue
+
+.balign 16
+.global picker_animation_complete
+picker_animation_complete:
+    mov w4,#9
+    bl picker_event
+    ldur x2,[x29,#-8]    // Original TransitionRoute, also rooted by this frame.
+    b animation_continue

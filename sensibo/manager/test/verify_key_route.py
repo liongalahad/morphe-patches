@@ -175,9 +175,9 @@ print("Native key layout uses separate name and masked-action lines with distinc
 
 
 def verify_picker_transitions():
-    from unicorn.arm64_const import UC_ARM64_REG_X2, UC_ARM64_REG_X27, UC_ARM64_REG_X28
+    from unicorn.arm64_const import UC_ARM64_REG_X2, UC_ARM64_REG_X27, UC_ARM64_REG_X28, UC_ARM64_REG_X29
     machine = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
-    for address, size in ((0x60b000, 0x1000), (0xedf000, 0x2000), (0xa98000,0x2000), (0xb23000,0x1000)):
+    for address, size in ((0x60b000, 0x1000), (0xedf000, 0x2000), (0xa98000,0x2000), (0xb23000,0x1000), (0xb54000,0x1000)):
         machine.mem_map(address, size)
         machine.mem_write(address, code[address:address+size])
     pool = 0x3000000
@@ -234,6 +234,14 @@ def verify_picker_transitions():
         assert machine.reg_read(UC_ARM64_REG_X0)==current and machine.reg_read(UC_ARM64_REG_X1)==navigator
         assert machine.reg_read(UC_ARM64_REG_X15)==stack and machine.reg_read(UC_ARM64_REG_SP)==stack+4096
 
+    # The end of a real route transition notifies the native parent after
+    # reaching completed, and restores the original route for Flutter.
+    events.clear()
+    machine.reg_write(UC_ARM64_REG_X29,stack+128)
+    write64(stack+120,active)
+    machine.emu_start(0xb549b0,0xb549b4,count=500)
+    assert events==[9] and machine.reg_read(UC_ARM64_REG_X2)==active
+
     # API key lifecycle does not depend on the name of any navigator route.
     events.clear()
     machine.emu_start(0xa98ff0,0xa98ff4,count=500)
@@ -256,3 +264,46 @@ def verify_picker_transitions():
 
 verify_picker_transitions()
 print("Picker init, exact-class disposal, modal covering and route restoration passed.")
+
+
+def verify_retained_parent_back():
+    from unicorn.arm64_const import UC_ARM64_REG_X2, UC_ARM64_REG_X27, UC_ARM64_REG_X28
+    vm = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+    for address, size in ((0x608000, 0x1000), (0xedf000, 0x2000)):
+        vm.mem_map(address, size)
+        vm.mem_write(address, code[address:address+size])
+    pool = 0x3000000
+    vm.mem_map(pool, 0x20000)
+    entry, route, controller = [pool+n+1 for n in (0x5000, 0x5100, 0x5200)]
+    zero = pool+0x6001
+    stack = pool+0x14000
+    callback = 0xee0100
+    vm.mem_write(0xee0090, struct.pack('<Q', callback))
+    vm.mem_write(callback, struct.pack('<I', 0xd65f03c0))
+    vm.reg_write(UC_ARM64_REG_X27, pool)
+    vm.reg_write(UC_ARM64_REG_X28, 0)
+    vm.reg_write(UC_ARM64_REG_X22, pool+0x201)
+    vm.reg_write(UC_ARM64_REG_SP, stack+4096)
+    vm.reg_write(UC_ARM64_REG_X15, stack)
+    vm.mem_write(entry+7, struct.pack('<I', route))
+    vm.mem_write(route+55, struct.pack('<I', controller))
+    vm.mem_write(pool+0x23a0, struct.pack('<Q', zero))
+
+    def claim(machine, address, size, unused):
+        assert machine.reg_read(UC_ARM64_REG_X2) == 8
+        machine.reg_write(UC_ARM64_REG_X0, decision)
+
+    vm.hook_add(UC_HOOK_CODE, claim, begin=callback, end=callback)
+    for decision, end in ((0, 0x608a3c), (1, 0x608af4), (2, 0x608a3c)):
+        vm.mem_write(controller+43, struct.pack('<I', 12345))
+        vm.reg_write(UC_ARM64_REG_X0, entry)
+        vm.emu_start(0x608a38, end, count=100)
+        assert vm.reg_read(UC_ARM64_REG_X0) == entry
+        assert vm.reg_read(UC_ARM64_REG_X15) == stack
+        assert vm.reg_read(UC_ARM64_REG_SP) == stack+4096
+        duration, = struct.unpack('<I', vm.mem_read(controller+43, 4))
+        assert duration == (zero if decision == 2 else 12345)
+
+
+verify_retained_parent_back()
+print("Picker Back keeps the outgoing route intact and retires it without animation only behind its parent.")

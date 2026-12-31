@@ -50,7 +50,7 @@ clang "${target[@]}" -std=c11 -O2 -fPIC -ffreestanding -fno-stack-protector -ffi
 "${tools}objcopy" -O binary -j .text "$work/api-key-route.elf" "$work/patch/extensions/api-key-route.bin"
 
 credential="$base/../Sensibo-Morphe/key-settings/src"
-javac --release 17 -classpath "$android" -d "$work/credential" "$credential/CredentialStore.java" "$base/android/"{MorpheSettings,ActiveKey,BatteryPrompt,AlarmPermissions,KeyDialog,KeyPickerFooter,NativeApiKeys}.java
+javac --release 17 -classpath "$android" -d "$work/credential" "$credential/CredentialStore.java" "$base/android/"{MorpheSettings,MorpheUi,MorpheRoot,ActiveKey,BatteryPrompt,AlarmPermissions,KeyDialog,KeyPickerFooter,NativeApiKeys}.java
 jar cf "$work/credential.jar" -C "$work/credential" .
 java -cp "$d8" com.android.tools.r8.D8 --min-api 32 --lib "$android" \
     --output "$work/credential-dex" "$work/credential.jar"

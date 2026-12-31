@@ -53,6 +53,9 @@ public final class VerifyManagerDex {
                 .noneMatch(i -> i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference m
                         && simple(m.getDefiningClass()).equals("ActiveKey")) : "Activity constructor must not load settings";
         requireCalls(apk.get("MorpheSettings.onCreate"), "NativeApiKeys.open");
+        requireCalls(apk.get("MorpheRoot.show"), "ActiveKey.refresh", "Landroid/app/Dialog;.show");
+        requireCalls(apk.get("NativeApiKeys.enter"), "MorpheRoot.dispatch");
+        requireCalls(apk.get("NativeApiKeys.revealWhenReady"), "MorpheRoot.afterPickerFrame");
         requireCalls(apk.get("NativeApiKeys.open"), "Landroid/app/Activity;.startActivity");
         requireCalls(apk.get("KeyDialog.create"), "KeyDialog.label", "KeyDialog.button", "KeyDialog.rounded",
                 "Landroid/widget/ScrollView;.addView");

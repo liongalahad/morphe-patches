@@ -10,7 +10,11 @@ static jclass bridge;
 static jmethodID choose;
 static jmethodID matches;
 static jmethodID route;
+static jmethodID before_pop;
+// Flutter delivers these events on its UI thread. Keep modal depth in
+// lockstep with route changes, before queued Android UI work can run.
 static int picker_live;
+static int cover_depth;
 
 static int app_library(struct dl_phdr_info *info, size_t size, void *data) {
     (void)size;
@@ -44,10 +48,14 @@ static jstring display_name(JNIEnv *env, uintptr_t tagged) {
 
 static jint select_key(const jbyte *key, jint size, jint mode, uintptr_t unused, uintptr_t name) {
     (void)unused;
-    int route_event=mode>=3 && mode<=7;
+    int route_event=mode>=3 && mode<=9;
     if(mode==3) __atomic_store_n(&picker_live,1,__ATOMIC_RELAXED);
     if(mode==5) __atomic_store_n(&picker_live,0,__ATOMIC_RELAXED);
-    if(mode>=6 && !__atomic_load_n(&picker_live,__ATOMIC_RELAXED)) return 0;
+    if(mode==3 || mode==5) cover_depth=0;
+    if(mode>=6 && mode<=8 && !__atomic_load_n(&picker_live,__ATOMIC_RELAXED)) return 0;
+    if(mode==6) ++cover_depth;
+    if(mode==7 && cover_depth>0) --cover_depth;
+    if(mode==8 && cover_depth) return 0;
     if(!route_event) {
         if(!key || size<1 || size>512) return 0;
         for(jint i=0; i<size; ++i) if(key[i]<33 || key[i]>126) return 0;
@@ -56,7 +64,8 @@ static jint select_key(const jbyte *key, jint size, jint mode, uintptr_t unused,
     jint state=(*vm)->GetEnv(vm,(void **)&env,JNI_VERSION_1_6);
     if(state!=JNI_OK && (state!=JNI_EDETACHED || (*vm)->AttachCurrentThread(vm,(void **)&env,0)!=JNI_OK)) return 0;
     jint active=0;
-    if(route_event) (*env)->CallStaticVoidMethod(env,bridge,route,mode);
+    if(mode==8) active=(*env)->CallStaticIntMethod(env,bridge,before_pop);
+    else if(route_event) (*env)->CallStaticVoidMethod(env,bridge,route,mode);
     jbyteArray value=route_event ? 0 : (*env)->NewByteArray(env,size);
     if(value) {
         (*env)->SetByteArrayRegion(env,value,0,size,key);
@@ -86,7 +95,8 @@ JNIEXPORT jboolean JNICALL Java_app_sensibo_morphe_key_NativeApiKeys_install(JNI
     choose=(*env)->GetStaticMethodID(env,bridge,"offer","([BZLjava/lang/String;)V");
     matches=(*env)->GetStaticMethodID(env,bridge,"matches","([BLjava/lang/String;)Z");
     route=(*env)->GetStaticMethodID(env,bridge,"routeChanged","(I)V");
-    if(!choose || !matches || !route) return JNI_FALSE;
+    before_pop=(*env)->GetStaticMethodID(env,bridge,"beforePickerPop","()I");
+    if(!choose || !matches || !route || !before_pop) return JNI_FALSE;
     __atomic_store_n((uintptr_t *)(base+0xee0090),(uintptr_t)select_key,__ATOMIC_RELEASE);
     return JNI_TRUE;
 }

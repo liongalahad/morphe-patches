@@ -11,6 +11,10 @@ internal fun patchNativeApiKeys() {
     val bytes = library.readBytes()
     val elf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
     val edits = listOf(
+        // Native route animation has reached AnimationStatus.completed.
+        Triple(0xb549b0, 0xaa0003e2u, 0x140e2ba8u),
+        // Claim a managed picker exit before the underlying Flutter page can appear.
+        Triple(0x608a38, 0xaa0003e1u, 0x14235b66u),
         // Observe key picker navigation without changing unrelated routes.
         Triple(0x60bde0, 0xb8053020u, 0x14234e3cu),
         Triple(0xa98ff0, 0xaa1603e0u, 0x141119d8u),

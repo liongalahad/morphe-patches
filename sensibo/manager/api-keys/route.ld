@@ -13,3 +13,6 @@ indicator_ready = 0xcaf044;
 route_committed = 0x60bde4;
 picker_init_return = 0xa98ff4;
 picker_dispose_return = 0xb23a24;
+pop_continue = 0x608a3c;
+pop_return = 0x608af4;
+animation_continue = 0xb549b4;

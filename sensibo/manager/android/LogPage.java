@@ -34,7 +34,7 @@ final class LogPage {
     }
 
     private static LinearLayout addRow(Activity activity, LinearLayout page, String title, boolean night, Runnable action) {
-        return ((MorpheSettings)activity).row(page,title,action);
+        return new MorpheUi(activity).row(page,title,action);
     }
     static void show(Activity activity){MorpheSettings.open(activity,"Logs");}
     private static void show(Activity activity,boolean night){show(activity);}

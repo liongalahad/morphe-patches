@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.WindowManager;
@@ -21,8 +22,11 @@ public final class NativeApiKeys {
     private static AlertDialog confirmation;
     private static final int SHOWN = 3, LEFT = 5, COVERED = 6, UNCOVERED = 7;
     private static KeyPickerFooter footer;
-    private static boolean returnToMorphe;
-    private static boolean reopenAfterPop;
+    private enum BackState { NONE, OPENING, PICKER, RETURNING, RETIRING }
+    private static volatile BackState backState = BackState.NONE;
+    private static MorpheRoot parent;
+    private static boolean mounted, completed, reenter;
+    private static volatile boolean reopenAfterPop;
     private static boolean pickerVisible;
     private static int coveringRoutes;
     private static boolean resumed;
@@ -30,11 +34,14 @@ public final class NativeApiKeys {
     private NativeApiKeys() {}
 
     static void attach(Activity activity) {
+        if (Build.VERSION.SDK_INT >= 33) PickerGesture.unregister();
         removeFooter();
         pickerVisible = false;
         resumed = false;
         reopenAfterPop = false;
-        returnToMorphe = false;
+        backState = BackState.NONE;
+        parent = null;
+        mounted = completed = reenter = false;
         host = new WeakReference<>(activity);
         MAIN.post(() -> installWhenReady(activity, 0));
     }
@@ -57,13 +64,47 @@ public final class NativeApiKeys {
     static void open(Activity owner) {
         Intent intent = new Intent(Intent.ACTION_VIEW, ROUTE)
             .setClassName(owner, "com.sensibo.app.MainActivity")
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try {
             owner.startActivity(intent);
-            if (owner instanceof MorpheSettings) returnToMorphe = true;
         } catch (ActivityNotFoundException | SecurityException failed) {
             toast(owner, "Could not open Sensibo API keys.");
         }
+    }
+
+    static void enter(MorpheRoot root) {
+        if (backState == BackState.RETIRING || backState == BackState.RETURNING) {
+            reenter = true;
+            return;
+        }
+        if (backState != BackState.NONE || !installed) return;
+        parent = root;
+        mounted = completed = false;
+        backState = BackState.OPENING;
+        try {
+            root.dispatch(new Intent(Intent.ACTION_VIEW, ROUTE));
+        } catch (ReflectiveOperationException | RuntimeException failed) {
+            backState = BackState.NONE;
+            parent = null;
+            toast(root.owner,"Could not open Sensibo API keys.");
+        }
+    }
+
+    static boolean canCloseParent(MorpheRoot root) {
+        if(root!=parent || backState==BackState.NONE)return true;
+        reenter=false;
+        return false;
+    }
+
+    private static void revealWhenReady() {
+        if (backState!=BackState.OPENING || !mounted || !completed) return;
+        MorpheRoot root=parent;
+        root.afterPickerFrame(() -> {
+            if (parent!=root || backState!=BackState.OPENING) return;
+            backState=BackState.PICKER;
+            updateFooter(root.owner);
+            root.hide();
+        });
     }
 
     public static void resume(Activity activity) {
@@ -78,35 +119,99 @@ public final class NativeApiKeys {
     public static void stop(Activity activity) {
         if (host.get() == activity) {
             resumed = false;
+            if (Build.VERSION.SDK_INT >= 33) PickerGesture.unregister();
             removeFooter();
         }
         if (confirmation != null && confirmation.getOwnerActivity() == activity) confirmation.dismiss();
     }
 
+    // Called synchronously before NavigatorState.pop can mutate its history.
+    // Pass through dialog Back and stock external entries. A second pop retires
+    // the hidden route without leaving a reverse animation to play on resume.
+    private static int beforePickerPop() {
+        if (reopenAfterPop || backState==BackState.NONE || backState==BackState.OPENING) return 0;
+        if (backState==BackState.RETIRING) return 2;
+        if (backState==BackState.RETURNING) return 1;
+        MorpheRoot root=parent;
+        if (root==null || root.owner.isFinishing() || root.owner.isDestroyed()) return 0;
+        backState=BackState.RETURNING;
+        MAIN.post(()->{
+            if(parent!=root || backState!=BackState.RETURNING)return;
+            root.show();
+            root.afterDraw(()->{
+                if(parent!=root || backState!=BackState.RETURNING)return;
+                backState=BackState.RETIRING;
+                root.owner.onBackPressed();
+            });
+        });
+        return 1;
+    }
+
     // The picker mounts and unmounts independently of its route name. A modal
-    // covers it temporarily. Only disposal returns to the originating
-    // settings screen.
+    // covers it temporarily. Disposal updates footer state only.
     private static void routeChanged(int event) {
         Activity owner = host.get();
         if (owner != null) MAIN.post(() -> {
             if (host.get() != owner || owner.isFinishing() || owner.isDestroyed()) return;
+            if (event==9) {
+                completed=true;
+                revealWhenReady();
+                return;
+            }
+            if(event==SHOWN)mounted=true;
+            if(event==LEFT)mounted=false;
             if (event == SHOWN || event == LEFT) coveringRoutes = 0;
             else if (event == COVERED) coveringRoutes++;
             else if (event == UNCOVERED && coveringRoutes > 0) coveringRoutes--;
-            pickerVisible = event != LEFT && coveringRoutes == 0;
+            pickerVisible = mounted && coveringRoutes == 0;
+            revealWhenReady();
             updateFooter(owner);
             if (event != LEFT) return;
             if (reopenAfterPop) {
                 reopenAfterPop = false;
                 open(owner);
-            } else if (returnToMorphe) {
-                returnToMorphe = false;
-                MorpheSettings.open(owner, "Morphe");
+            } else {
+                backState = BackState.NONE;
+                MorpheRoot previous=parent;
+                parent=null;
+                if(reenter && previous!=null){
+                    reenter=false;
+                    enter(previous);
+                }
             }
         });
     }
 
+    // Flutter's predictive Back callback can paint its underlying route while
+    // the finger is still moving. Claim just the managed picker gesture at the
+    // window, leaving modal routes, dismissals and external entries to Flutter.
+    private static final class PickerGesture {
+        private static Activity registered;
+        private static android.window.OnBackInvokedCallback callback;
+
+        static void update(Activity owner, boolean needed) {
+            if (registered == owner && needed) return;
+            unregister();
+            if (!needed) return;
+            callback = () -> {
+                if (beforePickerPop() == 0) owner.onBackPressed();
+            };
+            owner.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback);
+            registered = owner;
+        }
+
+        static void unregister() {
+            if (registered == null) return;
+            registered.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(callback);
+            registered = null;
+            callback = null;
+        }
+    }
+
     private static void updateFooter(Activity owner) {
+        if (Build.VERSION.SDK_INT >= 33) PickerGesture.update(owner,
+                resumed && pickerVisible && backState == BackState.PICKER);
         if (resumed && pickerVisible && new CredentialStore(owner).isSet()) {
             if (footer == null) footer = KeyPickerFooter.show(owner, () -> clear(owner, () -> {
                 ActiveKey.refresh(owner);

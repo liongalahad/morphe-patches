@@ -27,7 +27,8 @@ sources = {
 }""",
     "android/content/Intent": """public class Intent {
  public static final String ACTION_VIEW="view";
- public static final int FLAG_ACTIVITY_CLEAR_TOP=1,FLAG_ACTIVITY_SINGLE_TOP=2;
+ public static final int FLAG_ACTIVITY_REORDER_TO_FRONT=1,FLAG_ACTIVITY_SINGLE_TOP=2;
+ public Intent(android.app.Activity owner,Class<?> destination){assert destination.getSimpleName().equals("MorpheSettings");}
  public Intent(String action,android.net.Uri route){assert route.toString().equals("sensibo:///deeplink/api_keys");}
  public Intent setClassName(Object owner,String name){assert name.equals("com.sensibo.app.MainActivity");return this;}
  public Intent addFlags(int flags){assert flags==3;return this;}
@@ -36,6 +37,14 @@ sources = {
     "android/net/Uri": """public record Uri(String value){
  public static Uri parse(String value){return new Uri(value);}
  public String toString(){return value;}
+}""",
+    "android/os/Build": "public class Build {public static class VERSION {public static int SDK_INT=36;}}",
+    "android/window/OnBackInvokedCallback": "public interface OnBackInvokedCallback {void onBackInvoked();}",
+    "android/window/OnBackInvokedDispatcher": """public class OnBackInvokedDispatcher {
+ public static final int PRIORITY_OVERLAY=1000000;
+ public OnBackInvokedCallback current;
+ public void registerOnBackInvokedCallback(int priority, OnBackInvokedCallback c){assert priority==PRIORITY_OVERLAY;current=c;}
+ public void unregisterOnBackInvokedCallback(OnBackInvokedCallback c){assert current==c;current=null;}
 }""",
     "android/os/Handler": """public class Handler {
  private static Runnable pending;
@@ -50,6 +59,8 @@ sources = {
  public static class BadTokenException extends RuntimeException {}
 }""",
     "android/app/Activity": """public class Activity extends android.content.Context {
+ final android.window.OnBackInvokedDispatcher dispatcher=new android.window.OnBackInvokedDispatcher();
+ public android.window.OnBackInvokedDispatcher getOnBackInvokedDispatcher(){return dispatcher;}
  public boolean focused=true,started;
  public boolean isFinishing(){return false;}
  public boolean isDestroyed(){return false;}
@@ -86,9 +97,23 @@ public class AlertDialog {
   public AlertDialog show(){dialog.show();return dialog;}
  }
 }""",
+    "app/sensibo/morphe/key/MorpheRoot": """import android.app.Activity;
+class MorpheRoot {
+ final Activity owner;
+ MorpheRoot(Activity a){owner=a;}
+ int dispatches, displays, hides;
+ Runnable drawn;
+ void show(){displays++;}
+ void hide(){hides++;}
+ void afterDraw(Runnable action){drawn=action;}
+ void afterPickerFrame(Runnable action){action.run();}
+ void dispatch(android.content.Intent intent) throws ReflectiveOperationException {dispatches++;}
+}""",
     "app/sensibo/morphe/key/MorpheSettings": """import android.app.Activity;
 class MorpheSettings extends Activity {
  static int returns;
+ boolean movedToFront;
+ void returnFromPicker(Activity from){movedToFront=true;}
  static void open(Activity owner,String title) {assert title.equals("Morphe");returns++;}
 }""",
     "app/sensibo/morphe/key/KeyPickerFooter": """import android.app.Activity;
@@ -140,6 +165,10 @@ public class ApiKeyFixture {
   selection.setAccessible(true);
   selection.invoke(null,key,reveal,"Bedroom");
  }
+ static int beforePop() throws Exception {
+  var intercept=NativeApiKeys.class.getDeclaredMethod("beforePickerPop");intercept.setAccessible(true);
+  return (int)intercept.invoke(null);
+ }
  static void route(int event) throws Exception {
   var changed=NativeApiKeys.class.getDeclaredMethod("routeChanged",int.class);
   changed.setAccessible(true);changed.invoke(null,event);Handler.run();
@@ -152,12 +181,19 @@ public class ApiKeyFixture {
   Handler.run(); // No native bridge in this host fixture.
   NativeApiKeys.open(owner);
   assert owner.started;
+  assert beforePop()==0;
   route(3);assert KeyPickerFooter.action!=null;
   route(6);assert KeyPickerFooter.action==null;
   route(7);assert KeyPickerFooter.action!=null;
   route(5);assert KeyPickerFooter.action==null && MorpheSettings.returns==0;
-  var settings=new MorpheSettings();settings.attached=true;
-  NativeApiKeys.open(settings);route(3);
+  var settings=new MorpheRoot(owner);
+  var installed=NativeApiKeys.class.getDeclaredField("installed");installed.setAccessible(true);installed.setBoolean(null,true);
+  NativeApiKeys.enter(settings);NativeApiKeys.enter(settings);assert settings.dispatches==1;
+  route(3);assert settings.hides==0;
+  route(9);assert settings.hides==1;
+  assert owner.getOnBackInvokedDispatcher().current!=null;
+  route(6);assert owner.getOnBackInvokedDispatcher().current==null;
+  route(7);assert owner.getOnBackInvokedDispatcher().current!=null;
 
   byte[] fake={'a','b','c'};
   byte[] invalid={'a',' ','b'};
@@ -229,8 +265,31 @@ public class ApiKeyFixture {
   assert CredentialStore.saved==null && KeyPickerFooter.action==null;
   route(5);route(3);
   assert MorpheSettings.returns==0 && KeyPickerFooter.action==null;
-  route(5);assert MorpheSettings.returns==1;
-  route(5);assert MorpheSettings.returns==1;
+  // Claim Back before Flutter can expose its earlier route. The original
+  // Activity is reordered, and duplicate Back during the transition is inert.
+  owner.popped=false;
+  assert owner.getOnBackInvokedDispatcher().current!=null;
+  owner.getOnBackInvokedDispatcher().current.onBackInvoked();assert beforePop()==1;
+  assert !owner.popped;
+  Handler.run();
+  assert settings.displays==1 && !owner.popped;
+  NativeApiKeys.enter(settings);
+  settings.drawn.run();assert owner.popped && beforePop()==2;
+  route(5);assert settings.dispatches==2;
+  route(9);assert settings.hides==1;
+  route(3);assert settings.hides==2 && owner.getOnBackInvokedDispatcher().current!=null;
+  assert beforePop()==1;Handler.run();settings.drawn.run();assert beforePop()==2;
+  route(5);assert NativeApiKeys.canCloseParent(settings);
+  for (int cycle=0;cycle<5;cycle++){
+    CredentialStore.saved=fake.clone();
+    NativeApiKeys.enter(settings);
+    if(cycle%2==0){route(3);route(9);}else{route(9);route(3);}
+    assert KeyPickerFooter.action!=null && !NativeApiKeys.canCloseParent(settings);
+    if(cycle%2==0)owner.getOnBackInvokedDispatcher().current.onBackInvoked();else assert beforePop()==1;
+    Handler.run();settings.drawn.run();assert beforePop()==2;
+    route(5);assert KeyPickerFooter.action==null && NativeApiKeys.canCloseParent(settings);
+  }
+  CredentialStore.saved=null;
   assert ActiveKey.refresh(owner).equals("No key selected");
  }
 }""",

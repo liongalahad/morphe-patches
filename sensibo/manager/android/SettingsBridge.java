@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 public final class SettingsBridge {
     public static void attach(Activity a){
         MorpheSettings.additions=new MorpheSettings.Additions() {
-            @Override public void appendRows(MorpheSettings owner, android.widget.LinearLayout list){
+            @Override public void appendRows(Activity owner, android.widget.LinearLayout list){
                 Telemetry.addMorpheRow(owner,list);
             }
             @Override public Runnable openLogs(MorpheSettings owner, android.widget.LinearLayout page){
