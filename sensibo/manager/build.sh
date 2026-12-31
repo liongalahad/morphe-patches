@@ -41,8 +41,16 @@ clang "${target[@]}" -std=c11 -O2 -fPIC -ffreestanding -fno-stack-protector -ffi
 "${tools}nm" "$work/auto-off-route.elf" > "$work/auto-off.sym"
 python "$base/auto-off/compile_edits.py" "$work"
 
+clang "${target[@]}" -std=c11 -O2 -fPIC -ffreestanding -fno-stack-protector -ffixed-x18 -fvisibility=hidden \
+    -I"$jdk/include" -I"$jdk/include/linux" -c -mno-outline-atomics "$base/api-keys/bridge.c" -o "$work/api-key.o"
+"${tools}ld" -shared -soname libmorphe_sensibo_api_keys.so -z max-page-size=16384 -z noexecstack \
+    --hash-style=both "$work/api-key.o" "$work/libdl.so" -o "$work/patch/extensions/libmorphe_sensibo_api_keys.so"
+"${tools}as" "$base/api-keys/route.S" -o "$work/api-key-route.o"
+"${tools}ld" -T "$base/api-keys/route.ld" "$work/api-key-route.o" -o "$work/api-key-route.elf"
+"${tools}objcopy" -O binary -j .text "$work/api-key-route.elf" "$work/patch/extensions/api-key-route.bin"
+
 credential="$base/../Sensibo-Morphe/key-settings/src"
-javac --release 17 -classpath "$android" -d "$work/credential" "$credential/CredentialStore.java" "$base/android/"{MorpheSettings,BatteryPrompt,AlarmPermissions}.java
+javac --release 17 -classpath "$android" -d "$work/credential" "$credential/CredentialStore.java" "$base/android/"{MorpheSettings,BatteryPrompt,AlarmPermissions,NativeApiKeys}.java
 jar cf "$work/credential.jar" -C "$work/credential" .
 java -cp "$d8" com.android.tools.r8.D8 --min-api 32 --lib "$android" \
     --output "$work/credential-dex" "$work/credential.jar"

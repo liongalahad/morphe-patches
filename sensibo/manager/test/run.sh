@@ -11,9 +11,10 @@ testdir=$(mktemp -d)
 trap 'rm -rf "$testdir"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 python manager/test/matrix.py "$3" "$4" "$5" "$6"
-python manager/test/paste.py
+python manager/test/verify_native_api_keys.py
 python manager/test/geo_flow.py "$json"
 for apk in "$5" "$6"; do
+    python manager/test/verify_key_route.py "$apk"
     python manager/test/verify_geo.py "$apk"
     python schedule-settings/test/verify_routes.py "$apk"
 done

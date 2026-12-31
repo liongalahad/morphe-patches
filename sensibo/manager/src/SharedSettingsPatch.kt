@@ -30,6 +30,9 @@ internal val sharedSettings = patch {
         elf.putLong(0x110, maxOf(elf.getLong(0x110), 0x88))
         library.writeBytes(bytes)
 
+        val bridgeLibrary = resourceFile("lib/arm64-v8a/libmorphe_sensibo_api_keys.so", copy = false)
+        bridgeLibrary.parentFile?.mkdirs()
+        input("libmorphe_sensibo_api_keys.so").use { source -> bridgeLibrary.outputStream().use(source::copyTo) }
         val main = mutableClassDefBy("Lcom/sensibo/app/MainActivity;")
         val constructor = main.methods.single { it.name == "<init>" && it.parameterTypes.isEmpty() }
         val instructions = constructor.implementation!!.instructions
@@ -42,6 +45,13 @@ internal val sharedSettings = patch {
                 it.name == lifecycle && it.returnType == "V" && it.parameterTypes.isEmpty()
             }
             method.addInstruction(0, "invoke-static/range {p0 .. p0}, Lapp/sensibo/morphe/key/BatteryPrompt;->$callback(Landroid/app/Activity;)V")
+        }
+        for ((event, callback) in listOf("onResume" to "resume", "onStop" to "stop")) {
+            val method = flutterActivity.methods.single {
+                it.name == event && it.returnType == "V" && it.parameterTypes.isEmpty()
+            }
+            method.addInstruction(0,
+                "invoke-static/range {p0 .. p0}, Lapp/sensibo/morphe/key/NativeApiKeys;->$callback(Landroid/app/Activity;)V")
         }
         document("AndroidManifest.xml").use { document ->
             val application = document.getElementsByTagName("application").item(0)
@@ -57,4 +67,5 @@ internal val sharedSettings = patch {
         asset.parentFile?.mkdirs()
         input("morphe_settings.svg").use { source -> asset.outputStream().use(source::copyTo) }
     }
+    finalize { patchNativeApiKeys() }
 }

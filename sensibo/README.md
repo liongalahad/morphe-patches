@@ -10,7 +10,7 @@ The published bundle contains patches. Obtain original APKs separately. Install 
 
 ## Usage and limitations
 
-Open Settings → Morphe → Sensibo API key. The link opens the Sensibo key page. Return with Android Back, tap the clipboard button in the masked field and choose Save. The clipboard is read only after a tap. Keys are stored with Android Keystore. An unsaved value is not written into Android's saved state, so it needs to be pasted again after process destruction. Logs use local 12-hour time and allowlisted event names.
+Open Settings → Morphe → Sensibo API key to use Sensibo’s native key manager with your existing Sensibo login. Choose a listed key with its check button, then confirm **Use key** to save it for Morphe on this phone. The native **+** button can create a key in your Sensibo account. Select it after it appears in the list if you want to use it locally. **Clear saved API key** in Morphe removes the local selection. It does not delete the key from your Sensibo account. The selected key is stored with Android Keystore and never passed to the clipboard.
 
 In a device's geofencing screen select Turn on Climate React on arrival, Turn off Climate React when everyone leaves, or both. The app's global geofencing and location permissions still need to be enabled for real events. No additional alarm grant is required for geofencing. The native controller submits location events. This extension reads the fence identifier and action after a successful response. It checks device location and occupancy before changing smart mode. Unknown occupancy, a different location, unconfirmed success or a missing key suppresses commands. If someone is still home when the phone exits, the in-process listener waits for a matching update and rechecks the household. The wait is lost if Android kills that process. Delivery depends on Android, the native event, the API and network availability. Devices with native support retain the native save operation.
 
@@ -42,6 +42,8 @@ The test suite compares the patch combinations, executes AArch64 fixtures, check
 
 To check the Auto Off route in the final combined and standalone builds, run
 
+    python manager/test/verify_key_route.py combined.apk
+    python manager/test/verify_native_api_keys.py
     python manager/test/verify_auto_off.py combined.apk
     python manager/test/verify_auto_off.py auto-off-only.apk
     python manager/test/verify_auto_off_alarms.py "$JSON_JAR"

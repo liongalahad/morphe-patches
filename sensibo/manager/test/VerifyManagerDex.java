@@ -47,6 +47,20 @@ public final class VerifyManagerDex {
         requireCalls(apk.get("BatteryPrompt.resume"), "AlarmPermissions.refresh");
         requireCalls(apk.get("AlarmPermissions.exactAlarmsAllowed"), "Landroid/app/AlarmManager;.canScheduleExactAlarms");
         requireCalls(apk.get("MorpheSettings.onWindowFocusChanged"), "Ljava/lang/Runnable;.run");
+        requireCalls(apk.get("MorpheSettings.attach"), "NativeApiKeys.attach");
+        requireCalls(apk.get("MorpheSettings.onCreate"), "NativeApiKeys.open");
+        requireCalls(apk.get("NativeApiKeys.open"), "Landroid/app/Activity;.startActivity");
+        requireCalls(apk.get("NativeApiKeys.offer"), "NativeApiKeys.valid", "Landroid/os/Handler;.post");
+        assert apk.values().stream().filter(m -> m.getName().startsWith("lambda$confirm"))
+            .flatMap(m -> instructions(m).stream())
+            .anyMatch(i -> i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference ref
+                && simple(ref.getDefiningClass()).equals("CredentialStore") && ref.getName().equals("save"));
+        assert apk.values().stream()
+            .filter(m -> m.getDefiningClass().contains("MorpheSettings") || m.getDefiningClass().contains("NativeApiKeys"))
+            .filter(m -> m.getImplementation() != null)
+            .flatMap(m -> instructions(m).stream())
+            .noneMatch(i -> i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference ref
+                    && ref.getDefiningClass().equals("Landroid/content/ClipboardManager;"));
         if (apk.containsKey("PhoneAutoOff.configure")) {
             requireCalls(apk.get("PhoneAutoOff.configure"), "BatteryPrompt.timedActivated");
             requireCalls(apk.get("PhoneAutoOff.repair"), "PhoneAutoOff.arm", "AlarmPermissions.exactAlarmsAllowed");
@@ -62,7 +76,6 @@ public final class VerifyManagerDex {
         Method settingsPage = apk.get("MorpheSettings.onCreate");
         requireCalls(settingsPage, "MorpheSettings$Additions.appendRows", "MorpheSettings.setContentView");
         requireCalls(apk.get("SettingsBridge$1.appendRows"), "Telemetry.addMorpheRow");
-        requireCalls(apk.get("SettingsBridge$1.keyEditor"), "Telemetry.keyEditor");
         Method rows=apk.get("LogPage.addRow/2");
         requireCalls(rows, "ReactAlarm.list", "Ljava/util/ArrayList;.isEmpty",
                 "Landroid/view/ViewTreeObserver;.addOnWindowFocusChangeListener");
@@ -92,15 +105,6 @@ public final class VerifyManagerDex {
         assert instructions(alarmLink).stream().anyMatch(i -> i instanceof ReferenceInstruction r &&
                 r.getReference() instanceof StringReference val &&
                 val.getString().equals("android.settings.REQUEST_SCHEDULE_EXACT_ALARM"));
-        requireCalls(apk.get("MorpheSettings.keyPage"),"MorpheSettings$Additions.keyEditor",
-                "Landroid/widget/EditText;.setTransformationMethod");
-        var activityMethods=apk.values().stream().filter(m -> simple(m.getDefiningClass()).equals("MorpheSettings")).toList();
-        assert activityMethods.stream().flatMap(m->instructions(m).stream()).anyMatch(i->
-            i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference method &&
-            method.getName().equals("getPrimaryClip"));
-        assert activityMethods.stream().flatMap(m->instructions(m).stream()).anyMatch(i ->
-            i instanceof ReferenceInstruction r && r.getReference() instanceof StringReference value
-            && value.getString().equals("https://home.sensibo.com/me/api"));
         requireCalls(apk.get("Geo.execute"),"ScheduleTransport.locations","ScheduleTransport.geofenceToggle","GeoDecision.confirmed");
         requireCalls(apk.get("ScheduleEditor.route"),"Geo.route");
         requireCalls(apk.get("SettingsBridge.onStart"), "Telemetry.appStart", "ScheduleEditor.attach", "ScheduleAlarms.observePermissions");

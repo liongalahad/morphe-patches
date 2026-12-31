@@ -1,0 +1,133 @@
+"""Exercise the real Android key confirmation controller with synthetic keys only."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+sources = {
+    "android/content/Intent": """public class Intent {
+ public static final String ACTION_VIEW="view";
+ public static final int FLAG_ACTIVITY_CLEAR_TOP=1,FLAG_ACTIVITY_SINGLE_TOP=2;
+ public Intent(String action,android.net.Uri route){assert route.toString().equals("sensibo:///deeplink/api_keys");}
+ public Intent setClassName(Object owner,String name){assert name.equals("com.sensibo.app.MainActivity");return this;}
+ public Intent addFlags(int flags){assert flags==3;return this;}
+}""",
+    "android/content/ActivityNotFoundException": "public class ActivityNotFoundException extends RuntimeException {}",
+    "android/net/Uri": """public record Uri(String value){
+ public static Uri parse(String value){return new Uri(value);}
+ public String toString(){return value;}
+}""",
+    "android/os/Handler": """public class Handler {
+ private static Runnable pending;
+ public Handler(Looper looper){}
+ public boolean post(Runnable task){pending=task;return true;}
+ public void postDelayed(Runnable task,long time){throw new AssertionError();}
+ public static void run(){Runnable task=pending;pending=null;task.run();}
+}""",
+    "android/os/Looper": "public class Looper {public static Looper getMainLooper(){return null;}}",
+    "android/view/WindowManager": """public class WindowManager {
+ public static class LayoutParams {public static final int FLAG_SECURE=1;}
+ public static class BadTokenException extends RuntimeException {}
+}""",
+    "android/app/Activity": """public class Activity {
+ public boolean focused=true,started;
+ public boolean isFinishing(){return false;}
+ public boolean isDestroyed(){return false;}
+ public boolean hasWindowFocus(){return focused;}
+ public void startActivity(android.content.Intent intent){started=true;}
+}""",
+    "android/app/AlertDialog": """import java.util.function.*;
+public class AlertDialog {
+ public static AlertDialog shown;
+ private Activity owner;
+ private Consumer<AlertDialog> dismissed;
+ private BiConsumer<AlertDialog,Integer> allowed;
+ public void setOwnerActivity(Activity activity){owner=activity;}
+ public Activity getOwnerActivity(){return owner;}
+ public void setOnDismissListener(Consumer<AlertDialog> callback){dismissed=callback;}
+ public void show(){shown=this;}
+ public void dismiss(){shown=null;if(dismissed!=null)dismissed.accept(this);}
+ public void confirm(){allowed.accept(this,0);dismiss();}
+ public AlertDialog getWindow(){return this;}
+ public void addFlags(int flags){assert flags==1;}
+ public static class Builder {
+  private final AlertDialog dialog=new AlertDialog();
+  public Builder(Activity owner){}
+  public Builder setTitle(String s){return this;}
+  public Builder setMessage(String s){return this;}
+  public Builder setNegativeButton(String s,Object o){return this;}
+  public Builder setPositiveButton(String s,BiConsumer<AlertDialog,Integer> callback){dialog.allowed=callback;return this;}
+  public AlertDialog create(){return dialog;}
+  public AlertDialog show(){dialog.show();return dialog;}
+ }
+}""",
+    "android/widget/Toast": """public class Toast {
+ public static final int LENGTH_SHORT=0;
+ public static Toast makeText(Object owner,String message,int duration){return new Toast();}
+ public void show(){}
+}""",
+    "app/sensibo/morphe/key/ApiKeyFixture": """import android.app.*;
+import android.os.Handler;
+import java.util.Arrays;
+class CredentialStore {
+ static byte[] saved=new byte[]{'o'};
+ static boolean fail;
+ CredentialStore(Activity a){}
+ void save(byte[] key) throws Exception {
+  if(fail)throw new IllegalStateException();
+  saved=key.clone();
+ }
+ void clear(){saved=null;}
+}
+public class ApiKeyFixture {
+ static boolean wiped(byte[] key){for(byte value:key)if(value!=0)return false;return true;}
+ static void offer(byte[] key) throws Exception {
+  var selection=NativeApiKeys.class.getDeclaredMethod("offer",byte[].class);
+  selection.setAccessible(true);
+  selection.invoke(null,(Object)key);
+ }
+ public static void main(String[] args) throws Exception {
+  var owner=new Activity();
+  NativeApiKeys.attach(owner);
+  Handler.run(); // No native bridge in this host fixture.
+  NativeApiKeys.open(owner);
+  assert owner.started;
+  byte[] fake={'a','b','c'};
+  byte[] invalid={'a',' ','b'};
+  offer(invalid);
+  assert wiped(invalid) && AlertDialog.shown==null && CredentialStore.saved[0]=='o';
+
+  byte[] dismissal=fake.clone();
+  offer(dismissal); Handler.run();
+  assert AlertDialog.shown!=null && CredentialStore.saved[0]=='o';
+  NativeApiKeys.stop(owner);
+  assert wiped(dismissal) && AlertDialog.shown==null && CredentialStore.saved[0]=='o';
+
+  CredentialStore.fail=true;
+  byte[] failed=fake.clone();
+  offer(failed); Handler.run(); AlertDialog.shown.confirm();
+  assert wiped(failed) && CredentialStore.saved[0]=='o';
+  CredentialStore.fail=false;
+  byte[] selected=fake.clone();
+  offer(selected); Handler.run(); AlertDialog.shown.confirm();
+  assert wiped(selected) && Arrays.equals(fake,CredentialStore.saved);
+
+  NativeApiKeys.clear(owner,()->{});
+  AlertDialog.shown.dismiss();
+  assert Arrays.equals(fake,CredentialStore.saved);
+  NativeApiKeys.clear(owner,()->{});
+  AlertDialog.shown.confirm();
+  assert CredentialStore.saved==null;
+ }
+}""",
+}
+
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    for name, body in sources.items():
+        path = root / (name + ".java")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"package {name.rsplit('/', 1)[0].replace('/', '.')};\n{body}")
+    controller = Path(__file__).resolve().parents[1] / "android/NativeApiKeys.java"
+    subprocess.run(["javac", "-d", root, controller, *root.rglob("*.java")], check=True)
+    subprocess.run(["java", "-ea", "-cp", root, "app.sensibo.morphe.key.ApiKeyFixture"], check=True)
+print("Native key controller: explicit select, cancel, save failure, secure handoff and local clear passed.")

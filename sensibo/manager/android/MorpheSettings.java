@@ -5,31 +5,25 @@ import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.os.*;
-import android.text.InputType;
-import android.text.method.PasswordTransformationMethod;
 import android.view.*;
-import android.view.inputmethod.EditorInfo;
 import android.widget.*;
 import java.lang.ref.WeakReference;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 
 public final class MorpheSettings extends Activity {
     static final int GREEN=0xff21c1a2, INK=0xff212121, SURFACE=0xfffafafa;
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static WeakReference<Activity> owner=new WeakReference<>(null);
     interface Additions {
-        void keyEditor(MorpheSettings owner);
         void appendRows(MorpheSettings owner, LinearLayout list);
         Runnable openLogs(MorpheSettings owner, LinearLayout page);
     }
 
     static Additions additions;
     private static final String BACKGROUND_PERMISSIONS="Background permissions";
-    private EditText input;
+    private View clearKeyRow;
     private Runnable stopLogs;
     private Runnable refreshPermissionRows;
-    public static void attach(Activity a){ owner=new WeakReference<>(a); }
+    public static void attach(Activity a){ owner=new WeakReference<>(a); NativeApiKeys.attach(a); }
     public static void requestShow(){ MAIN.post(()->open(owner.get(),"Morphe")); }
     static void open(Activity a,String title) {
         if(a!=null && !a.isDestroyed() && !a.isFinishing())
@@ -113,7 +107,11 @@ public final class MorpheSettings extends Activity {
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
-        if("Sensibo API key".equals(title))getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if("Sensibo API key".equals(title)){
+            NativeApiKeys.open(this);
+            finish();
+            return;
+        }
         var page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(SURFACE);
         var toolbar=new LinearLayout(this);toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setBackgroundColor(GREEN);
         toolbar.setElevation(dp(4));
@@ -134,10 +132,10 @@ public final class MorpheSettings extends Activity {
         else {
             var scroll=new ScrollView(this);var list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
             scroll.addView(list);page.addView(scroll,-1,-1);
-            if("Sensibo API key".equals(title))keyPage(list);
-            else if(BACKGROUND_PERMISSIONS.equals(title))addPermissionRows(list);
+            if(BACKGROUND_PERMISSIONS.equals(title))addPermissionRows(list);
             else {
-                row(list,"Sensibo API key",()->open(this,"Sensibo API key"));
+                row(list,"Sensibo API key",()->NativeApiKeys.open(this));
+                clearKeyRow=row(list,"Clear saved API key",()->NativeApiKeys.clear(this,this::refreshKeyStatus));
                 row(list,BACKGROUND_PERMISSIONS,()->open(this,BACKGROUND_PERMISSIONS));
                 if(additions!=null)additions.appendRows(this,list);
             }
@@ -235,6 +233,7 @@ public final class MorpheSettings extends Activity {
     @Override protected void onResume(){
         super.onResume();
         AlarmPermissions.refresh(this);
+        refreshKeyStatus();
         if(refreshPermissionRows!=null)refreshPermissionRows.run();
     }
     @Override public void onWindowFocusChanged(boolean focused){
@@ -242,62 +241,17 @@ public final class MorpheSettings extends Activity {
         if(focused&&refreshPermissionRows!=null)refreshPermissionRows.run();
     }
     TextView button(LinearLayout parent,String name,Runnable action){
-        TextView b=text(name,15,0xff007d68,"SemiBold"); b.setGravity(Gravity.CENTER);
-        press(b,action);parent.addView(b,new LinearLayout.LayoutParams(0,dp(52),1));return b;
+        TextView button=text(name,15,0xff007d68,"SemiBold");
+        button.setGravity(Gravity.CENTER);
+        press(button,action);
+        parent.addView(button,new LinearLayout.LayoutParams(0,dp(52),1));
+        return button;
     }
-    private void keyPage(LinearLayout list){
-        if(additions!=null)additions.keyEditor(this);
-        CredentialStore store=new CredentialStore(this);
-        list.setPadding(dp(20),dp(24),dp(20),dp(16));
-        list.addView(text(store.isSet()?"A key is stored on this device.":"No key is stored on this device.",15,INK,"Regular"));
-        var link=text("Open Sensibo API key page",15,0xff007d68,"Medium");
-        link.setGravity(Gravity.CENTER_VERTICAL);
-        press(link,()->{
-            try {startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://home.sensibo.com/me/api")));}
-            catch(ActivityNotFoundException|SecurityException ex){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}
-        });
-        list.addView(link,-1,dp(56));
-        var field=new LinearLayout(this);field.setGravity(Gravity.CENTER_VERTICAL);
-        var border=new android.graphics.drawable.GradientDrawable();border.setCornerRadius(dp(5));border.setStroke(dp(1),0xff898989);
-        field.setBackground(border);
-        input=new EditText(this);input.setTextColor(INK);input.setHintTextColor(0xff707070);
-        input.setHint(store.isSet()?"Enter a replacement key":"Enter your API key");
-        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setSingleLine();
-        input.setTransformationMethod(PasswordTransformationMethod.getInstance());
-        input.setSaveEnabled(false);input.setSaveFromParentEnabled(false);
-        input.setTypeface(link.getTypeface());input.setTextSize(15);input.setBackground(null);input.setPadding(dp(12),0,0,0);
-        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_ACTION_DONE);
-        field.addView(input,new LinearLayout.LayoutParams(0,dp(56),1));
-        Mark paste=new Mark(2,0xff007d68);paste.setContentDescription("Paste API key");
-        press(paste,()->{
-            try {
-                ClipData clip=getSystemService(ClipboardManager.class).getPrimaryClip();
-                CharSequence value=clip!=null && clip.getItemCount()==1?clip.getItemAt(0).getText():null;
-                String key=value==null?"":value.toString().trim();
-                if(!valid(key)){input.setError("Copy a single API key first");return;}
-                input.setText(key);input.setSelection(key.length());input.setError(null);
-            }catch(SecurityException denied){input.setError("Clipboard unavailable");}
-        });
-        field.addView(paste,dp(52),dp(52));list.addView(field);
-        LinearLayout buttons=new LinearLayout(this);list.addView(buttons);
-        if(store.isSet())button(buttons,"Clear",()->new android.app.AlertDialog.Builder(this)
-            .setMessage("Clear the saved Sensibo API key?").setNegativeButton("Cancel",null)
-            .setPositiveButton("Clear",(d,w)->{try{store.clear();finish();}catch(Exception e){input.setError("Could not clear the key");}}).show());
-        button(buttons,"Cancel",this::finish);
-        button(buttons,"Save",()->{
-            String key=input.getText().toString().trim();
-            if(!valid(key)){input.setError("Enter a key without spaces");return;}
-            byte[] secret=key.getBytes(StandardCharsets.US_ASCII);
-            try{store.save(secret);finish();}catch(Exception e){input.setError("Could not securely store the key");}
-            finally{Arrays.fill(secret,(byte)0);}
-        });
+    private void refreshKeyStatus(){
+        if(clearKeyRow!=null)clearKeyRow.setVisibility(new CredentialStore(this).isSet()?View.VISIBLE:View.GONE);
     }
-    static boolean valid(String key){return key.matches("[!-~]{1,512}");}
     @Override protected void onDestroy(){
         BatteryPrompt.stop(this);
-        if(input!=null)input.getText().clear();
         if(stopLogs!=null)stopLogs.run();
         super.onDestroy();
     }
