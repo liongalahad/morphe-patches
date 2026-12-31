@@ -48,12 +48,18 @@ public final class VerifyManagerDex {
         requireCalls(apk.get("AlarmPermissions.exactAlarmsAllowed"), "Landroid/app/AlarmManager;.canScheduleExactAlarms");
         requireCalls(apk.get("MorpheSettings.onWindowFocusChanged"), "Ljava/lang/Runnable;.run");
         requireCalls(apk.get("MorpheSettings.attach"), "NativeApiKeys.attach");
+        requireCalls(apk.get("NativeApiKeys.resume"), "ActiveKey.refresh");
+        assert instructions(apk.get("NativeApiKeys.attach")).stream()
+                .noneMatch(i -> i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference m
+                        && simple(m.getDefiningClass()).equals("ActiveKey")) : "Activity constructor must not load settings";
         requireCalls(apk.get("MorpheSettings.onCreate"), "NativeApiKeys.open");
         requireCalls(apk.get("NativeApiKeys.open"), "Landroid/app/Activity;.startActivity");
         requireCalls(apk.get("KeyDialog.create"), "KeyDialog.label", "KeyDialog.button", "KeyDialog.rounded",
                 "Landroid/widget/ScrollView;.addView");
         requireCalls(apk.get("NativeApiKeys.present"), "KeyDialog.create", "Landroid/view/Window;.addFlags");
         requireCalls(apk.get("NativeApiKeys.clear"), "KeyDialog.create");
+        requireCalls(apk.get("MorpheSettings.refreshKeyStatus"), "ActiveKey.refresh", "Landroid/widget/TextView;.setText");
+        requireCalls(apk.get("NativeApiKeys.matches"), "NativeApiKeys.valid", "ActiveKey.match");
         requireCalls(apk.get("NativeApiKeys.offer"), "NativeApiKeys.valid", "Landroid/os/Handler;.post");
         assert apk.values().stream().filter(m -> m.getName().startsWith("lambda$present"))
             .flatMap(m -> instructions(m).stream())

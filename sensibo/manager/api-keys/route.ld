@@ -9,3 +9,4 @@ allocate_reveal_button = 0xcaef84;
 reveal_button_ready = 0xcaef8c;
 dispatch_key = 0xcaf3e0;
 parts_ready = 0xcaeea8;
+indicator_ready = 0xcaf044;

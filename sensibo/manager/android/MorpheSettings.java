@@ -21,6 +21,8 @@ public final class MorpheSettings extends Activity {
     static Additions additions;
     private static final String BACKGROUND_PERMISSIONS="Background permissions";
     private View clearKeyRow;
+    private View keyRow;
+    private TextView keyStatus;
     private Runnable stopLogs;
     private Runnable refreshPermissionRows;
     public static void attach(Activity a){ owner=new WeakReference<>(a); NativeApiKeys.attach(a); }
@@ -134,7 +136,8 @@ public final class MorpheSettings extends Activity {
             scroll.addView(list);page.addView(scroll,-1,-1);
             if(BACKGROUND_PERMISSIONS.equals(title))addPermissionRows(list);
             else {
-                row(list,"Sensibo API key",()->NativeApiKeys.open(this));
+                keyStatus=text("",14,0xff5c5c5c,"Regular");
+                keyRow=row(list,"Sensibo API key",keyStatus,()->NativeApiKeys.open(this)).getChildAt(0);
                 clearKeyRow=row(list,"Clear saved API key",()->NativeApiKeys.clear(this,this::refreshKeyStatus));
                 row(list,BACKGROUND_PERMISSIONS,()->open(this,BACKGROUND_PERMISSIONS));
                 if(additions!=null)additions.appendRows(this,list);
@@ -248,7 +251,11 @@ public final class MorpheSettings extends Activity {
         return button;
     }
     private void refreshKeyStatus(){
-        if(clearKeyRow!=null)clearKeyRow.setVisibility(new CredentialStore(this).isSet()?View.VISIBLE:View.GONE);
+        if(keyRow==null)return;
+        String status=ActiveKey.refresh(this);
+        keyStatus.setText(status);
+        keyRow.setContentDescription("Sensibo API key, "+status);
+        clearKeyRow.setVisibility(new CredentialStore(this).isSet()?View.VISIBLE:View.GONE);
     }
     @Override protected void onDestroy(){
         BatteryPrompt.stop(this);

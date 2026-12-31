@@ -61,7 +61,10 @@ final class CredentialStore {
     }
 
     synchronized byte[] read() throws GeneralSecurityException, IOException {
-        byte[] record;
+        return decryptRecord(encryptedRecord());
+    }
+
+    byte[] encryptedRecord() throws IOException {
         try (DataInputStream saved = new DataInputStream(file.openRead())) {
             byte[] buffer = new byte[542];
             int size = 0;
@@ -73,8 +76,11 @@ final class CredentialStore {
             if (size >= buffer.length || saved.read() != -1) {
                 throw new IOException("Invalid encrypted credential size");
             }
-            record = Arrays.copyOf(buffer, size);
+            return Arrays.copyOf(buffer, size);
         }
+    }
+
+    byte[] decryptRecord(byte[] record) throws GeneralSecurityException, IOException {
         KeyStore store = KeyStore.getInstance(PROVIDER);
         store.load(null);
         SecretKey key = (SecretKey) store.getKey(ALIAS, null);

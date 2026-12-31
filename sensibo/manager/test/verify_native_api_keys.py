@@ -4,6 +4,27 @@ import subprocess
 import tempfile
 
 sources = {
+    "android/content/Context": """public class Context {
+ public static final int MODE_PRIVATE=0;
+ public boolean attached;
+ public final SharedPreferences prefs=new SharedPreferences();
+ public SharedPreferences getSharedPreferences(String n,int m){if(!attached)throw new AssertionError("Context accessed before attachBaseContext");return prefs;}
+}""",
+    "android/content/SharedPreferences": """public class SharedPreferences {
+ private final java.util.HashMap<String,String> values=new java.util.HashMap<>();
+ public boolean contains(String k){return values.containsKey(k);}
+ public String getString(String k,String d){return values.getOrDefault(k,d);}
+ public Editor edit(){return new Editor();}
+ public class Editor {
+  public Editor clear(){values.clear();return this;}
+  public Editor putString(String k,String s){values.put(k,s);return this;}
+  public void apply(){}
+ }
+}""",
+    "android/util/Base64": """public class Base64 {
+ public static final int NO_WRAP=2;
+ public static String encodeToString(byte[] b,int f){return java.util.Base64.getEncoder().encodeToString(b);}
+}""",
     "android/content/Intent": """public class Intent {
  public static final String ACTION_VIEW="view";
  public static final int FLAG_ACTIVITY_CLEAR_TOP=1,FLAG_ACTIVITY_SINGLE_TOP=2;
@@ -28,11 +49,13 @@ sources = {
  public static class LayoutParams {public static final int FLAG_SECURE=1;}
  public static class BadTokenException extends RuntimeException {}
 }""",
-    "android/app/Activity": """public class Activity {
+    "android/app/Activity": """public class Activity extends android.content.Context {
  public boolean focused=true,started;
  public boolean isFinishing(){return false;}
  public boolean isDestroyed(){return false;}
  public boolean hasWindowFocus(){return focused;}
+ public boolean popped;
+ public void onBackPressed(){popped=true;}
  public void startActivity(android.content.Intent intent){started=true;}
 }""",
     "android/app/AlertDialog": """import java.util.function.*;
@@ -86,7 +109,10 @@ import java.util.Arrays;
 class CredentialStore {
  static byte[] saved=new byte[]{'o'};
  static boolean fail;
- CredentialStore(Activity a){}
+ CredentialStore(android.content.Context a){if(!a.attached)throw new AssertionError("Credential storage accessed in Activity constructor");}
+ boolean isSet(){return saved!=null;}
+ byte[] encryptedRecord(){return saved.clone();}
+ byte[] decryptRecord(byte[] record){return record.clone();}
  void save(byte[] key) throws Exception {
   if(fail)throw new IllegalStateException();
   saved=key.clone();
@@ -99,13 +125,15 @@ public class ApiKeyFixture {
   dispatch(key,false);
  }
  static void dispatch(byte[] key,boolean reveal) throws Exception {
-  var selection=NativeApiKeys.class.getDeclaredMethod("offer",byte[].class,boolean.class);
+  var selection=NativeApiKeys.class.getDeclaredMethod("offer",byte[].class,boolean.class,String.class);
   selection.setAccessible(true);
-  selection.invoke(null,key,reveal);
+  selection.invoke(null,key,reveal,"Bedroom");
  }
  public static void main(String[] args) throws Exception {
   var owner=new Activity();
-  NativeApiKeys.attach(owner);
+  NativeApiKeys.attach(owner); // Called from constructor before ContextWrapper has a base.
+  owner.attached=true;
+  NativeApiKeys.resume(owner);
   Handler.run(); // No native bridge in this host fixture.
   NativeApiKeys.open(owner);
   assert owner.started;
@@ -128,6 +156,30 @@ public class ApiKeyFixture {
   byte[] selected=fake.clone();
   offer(selected); Handler.run(); AlertDialog.shown.confirm();
   assert wiped(selected) && Arrays.equals(fake,CredentialStore.saved);
+  assert ActiveKey.refresh(owner).equals("In use: Bedroom");
+  Handler.run(); // Refresh the stock picker after a successful save.
+  assert owner.popped;
+  assert !ActiveKey.match(owner, new byte[]{'z'}, "Bedroom");
+  // A cold start reuses the label only with the exact encrypted record.
+  var reset=ActiveKey.class.getDeclaredMethod("reset",String.class);reset.setAccessible(true);
+  reset.invoke(null,"");
+  assert ActiveKey.refresh(owner).equals("In use: Bedroom");
+  CredentialStore.saved="legacy-key-9876".getBytes();
+  assert ActiveKey.refresh(owner).equals("In use: ••••9876");
+  assert !ActiveKey.match(owner,fake,"Bedroom");
+  assert ActiveKey.match(owner,CredentialStore.saved,"Recovered name");
+  assert ActiveKey.refresh(owner).equals("In use: Recovered name");
+  offer(fake.clone());Handler.run();AlertDialog.shown.confirm();Handler.run();
+  assert ActiveKey.refresh(owner).equals("In use: Bedroom");
+  assert ActiveKey.match(owner, fake, "Renamed");
+  assert ActiveKey.refresh(owner).equals("In use: Renamed");
+  assert ActiveKey.match(owner, fake, "name abc");
+  assert ActiveKey.refresh(owner).equals("In use: ••••");
+  assert ActiveKey.mask("synthetic-secret-1234".getBytes()).equals("••••1234");
+  assert ActiveKey.safeName("Søvn 旅行 💤",fake).equals("Søvn 旅行 💤");
+  String longName="🔥".repeat(512);
+  assert ActiveKey.safeName(longName,fake).codePointCount(0,ActiveKey.safeName(longName,fake).length())==128;
+  assert ActiveKey.safeName(longName+"abc",fake).isEmpty();
 
   // Each explicit preview is independent. Hide, Back and leaving the app
   // dismiss and zero its display buffer while preserving the local selection.
@@ -151,6 +203,7 @@ public class ApiKeyFixture {
   NativeApiKeys.clear(owner,()->{});
   AlertDialog.shown.confirm();
   assert CredentialStore.saved==null;
+  assert ActiveKey.refresh(owner).equals("No key selected");
  }
 }""",
 }
@@ -162,6 +215,6 @@ with tempfile.TemporaryDirectory() as directory:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"package {name.rsplit('/', 1)[0].replace('/', '.')};\n{body}")
     controller = Path(__file__).resolve().parents[1] / "android/NativeApiKeys.java"
-    subprocess.run(["javac", "-d", root, controller, *root.rglob("*.java")], check=True)
+    subprocess.run(["javac", "-d", root, controller, controller.with_name("ActiveKey.java"), *root.rglob("*.java")], check=True)
     subprocess.run(["java", "-ea", "-cp", root, "app.sensibo.morphe.key.ApiKeyFixture"], check=True)
-print("Native key controller: explicit select, cancel, save failure, secure handoff, protected reveal, Hide/Back/background dismissal and local clear passed.")
+print("Native key controller: select, cancel, save failure, secure handoff, legacy matching, named status, switch, restart, redaction, reveal and clear passed.")

@@ -54,6 +54,7 @@ public final class NativeApiKeys {
     }
 
     public static void resume(Activity activity) {
+        if (host.get() == activity) ActiveKey.refresh(activity);
         if (!installed && host.get() == activity) installWhenReady(activity, 40);
     }
 
@@ -67,11 +68,20 @@ public final class NativeApiKeys {
         return true;
     }
 
-    private static void offer(byte[] key, boolean reveal) {
-        if (!valid(key) || !MAIN.post(() -> present(key, reveal))) Arrays.fill(key, (byte) 0);
+    private static boolean matches(byte[] key, String name) {
+        try {
+            Activity owner = host.get();
+            return owner != null && valid(key) && ActiveKey.match(owner, key, name);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
     }
 
-    private static void present(byte[] key, boolean reveal) {
+    private static void offer(byte[] key, boolean reveal, String name) {
+        if (!valid(key) || !MAIN.post(() -> present(key, reveal, name))) Arrays.fill(key, (byte) 0);
+    }
+
+    private static void present(byte[] key, boolean reveal, String name) {
         Activity owner = host.get();
         if (owner == null || owner.isFinishing() || owner.isDestroyed() || !owner.hasWindowFocus()
                 || confirmation != null) {
@@ -89,6 +99,15 @@ public final class NativeApiKeys {
                 "Save the selected key for Morphe automations on this device.", "Use key", () -> {
                     try {
                         new CredentialStore(owner).save(key);
+                        ActiveKey.refresh(owner);
+                        ActiveKey.match(owner, key, name);
+                        // The stock deep link pushes a route. Replace the old list
+                        // so Back cannot return to rows rendered before the switch.
+                        MAIN.post(() -> {
+                            if (host.get() != owner || owner.isFinishing() || owner.isDestroyed()) return;
+                            owner.onBackPressed();
+                            open(owner);
+                        });
                         toast(owner, "Sensibo API key saved.");
                     } catch (Exception failed) {
                         toast(owner, "Could not securely store the key.");

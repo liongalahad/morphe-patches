@@ -53,8 +53,8 @@ internal fun patchNativeApiKeys() {
         // Use the stock Select label and check icon for the row's selection.
         Triple(0xcaef94, 0x9140f762u, 0x9140df62u),
         Triple(0xcaef98, 0xf9428842u, 0xf940a042u),
-        Triple(0xcaf02c, 0x9140f760u, 0x9140c360u),
-        Triple(0xcaf030, 0xf9428c00u, 0xf946f800u),
+        // Resolve the row icon and accessibility label from the stored key.
+        Triple(0xcaf02c, 0x9140f760u, 0x1408c175u),
         Triple(0xcaf3e0, 0x97f32f4eu, 0x9408c008u),
     )
     val cave = 0xedf400

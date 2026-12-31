@@ -103,15 +103,80 @@ finish_reveal_button:
     b reveal_button_ready
 .org 0x190
 choose_mode:
-    ldr x2,[x29,#16]
-    ldur w2,[x2,#31]
-    add x2,x2,x28,lsl #32
-    ldur w2,[x2,#11]
-    cmp w2,w22
-    cset w2,eq
-    b dispatch_key
+    b load_selection
 
 .org 0x1b0
 row_parts:
     stur x2,[x29,#-40]
     b parts_ready
+
+.org 0x1c0
+load_selection:
+    ldr x2,[x29,#16]
+    ldur w2,[x2,#31]
+    add x2,x2,x28,lsl #32
+    ldur w4,[x2,#15]   // Context variable holds ApiKey(name, key).
+    add x4,x4,x28,lsl #32
+    ldur w4,[x4,#7]
+    add x4,x4,x28,lsl #32
+    ldur w2,[x2,#11]
+    cmp w2,w22
+    cset w2,eq
+    b dispatch_key
+
+
+/* The fresh Icon is rooted in its regular tagged frame slot. Query only the
+ * saved local credential, leaving the Flutter model and account untouched. */
+.org 0x200
+row_indicator:
+    stur x2,[x29,#-64]
+    ldur x3,[x29,#-16]
+    ldur w3,[x3,#15]
+    add x3,x3,x28,lsl #32
+    ldur w4,[x3,#7]    // Name, OneByteString or TwoByteString.
+    add x4,x4,x28,lsl #32
+    ldur w0,[x3,#11]
+    add x0,x0,x28,lsl #32
+    tbz w0,#0,inactive
+    ldur w3,[x0,#-1]
+    ubfx w3,w3,#12,#20
+    cmp w3,#94
+    b.ne inactive
+    ldur w1,[x0,#7]
+    lsr w1,w1,#1
+    cbz w1,inactive
+    cmp w1,#512
+    b.hi inactive
+    adrp x16,key_callback
+    add x16,x16,:lo12:key_callback
+    ldar x16,[x16]
+    cbz x16,inactive
+    add x0,x0,#15
+    mov w2,#2
+    mov x9,sp
+    and x10,x15,#-16
+    mov sp,x10
+    stp x9,x15,[sp,#-32]!
+    str x30,[sp,#16]
+    blr x16
+    ldr x30,[sp,#16]
+    ldp x9,x15,[sp],#32
+    mov sp,x9
+    cbz w0,inactive
+    add x3,x27,#0x22,lsl #12
+    ldr x3,[x3,#0x348] // Selected accessibility label.
+    stur x3,[x29,#-32]
+    add x0,x27,#0x30,lsl #12
+    ldr x0,[x0,#0xdf0] // Existing Material check.
+    ldur x1,[x29,#-56] // Existing active accent.
+    b finish_indicator
+inactive:
+    add x0,x27,#0x39,lsl #12
+    ldr x0,[x0,#0x2b0] // Material radio_button_unchecked.
+    add x1,x27,#0x3b,lsl #12
+    ldr x1,[x1,#0xa78] // Stock Material grey 600.
+finish_indicator:
+    ldur x2,[x29,#-64]
+    stur w0,[x2,#11]
+    stur w1,[x2,#35]
+    b indicator_ready

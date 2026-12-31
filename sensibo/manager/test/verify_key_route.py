@@ -67,7 +67,7 @@ print("ARM64 native key-row hook preserves Dart return state and accepts only bo
 
 def verify_key_layout():
     from unicorn.arm64_const import (
-        UC_ARM64_REG_X2, UC_ARM64_REG_X8, UC_ARM64_REG_X9,
+        UC_ARM64_REG_X2, UC_ARM64_REG_X4, UC_ARM64_REG_X8, UC_ARM64_REG_X9,
         UC_ARM64_REG_X27, UC_ARM64_REG_X28, UC_ARM64_REG_X29,
     )
     machine = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
@@ -123,10 +123,47 @@ def verify_key_layout():
     machine.mem_write(frame+16, struct.pack("<Q",closure))
     machine.mem_write(closure+31, struct.pack("<I",context))
     machine.reg_write(UC_ARM64_REG_X22, frame+0xd01)
+    model, row_name = frame+0xf01, frame+0x1501
+    machine.mem_write(context+15, struct.pack("<I",model))
+    machine.mem_write(model+7, struct.pack("<I",row_name))
     for parent, mode in [(frame+0xd01,1), (frame+0xe01,0)]:
         machine.mem_write(context+11, struct.pack("<I",parent))
         machine.emu_start(0xcaf3dc, 0xcaf3e0)
         assert machine.reg_read(UC_ARM64_REG_X2)==mode
+        assert machine.reg_read(UC_ARM64_REG_X4)==row_name
+    # Only the matching row gets the check, accent and selected tooltip.
+    key = frame+0x1701
+    machine.mem_map(0xee0000,0x1000)
+    invoke = 0xee0100
+    machine.mem_write(invoke, struct.pack("<I",0xd65f03c0))
+    machine.mem_write(0xee0090,struct.pack("<Q",invoke))
+    machine.mem_write(frame-16,struct.pack("<Q",context))
+    machine.mem_write(model+11,struct.pack("<I",key))
+    machine.mem_write(key-1,struct.pack("<I",94<<12))
+    machine.mem_write(key+7,struct.pack("<I",10))
+    machine.mem_write(key+15,b"hello")
+    machine.mem_write(frame-56,struct.pack("<Q",0x9901))
+    for offset,value in [(0x22348,0x1101),(0x30df0,0x2201),(0x392b0,0x3301),(0x3ba78,0x4401)]:
+        machine.mem_write(pool+offset,struct.pack("<Q",value))
+    machine.reg_write(UC_ARM64_REG_SP, pool+0x4e000)
+    machine.reg_write(UC_ARM64_REG_X15, pool+0x4d000)
+    def row_match(uc,address,size,selected):
+        assert bytes(uc.mem_read(uc.reg_read(UC_ARM64_REG_X0),5))==b"hello"
+        assert uc.reg_read(UC_ARM64_REG_X1)==5
+        assert uc.reg_read(UC_ARM64_REG_X2)==2
+        assert uc.reg_read(UC_ARM64_REG_X4)==row_name
+        uc.reg_write(UC_ARM64_REG_X0,selected)
+    for selected in [0,1,0]:
+        hook=machine.hook_add(UC_HOOK_CODE,row_match,selected,begin=invoke,end=invoke)
+        machine.mem_write(frame-32,struct.pack("<Q",0x7701))
+        machine.reg_write(UC_ARM64_REG_X2,eye)
+        machine.emu_start(0xcaf02c,0xcaf044)
+        machine.hook_del(hook)
+        assert struct.unpack("<I",machine.mem_read(eye+11,4))[0] == (0x2201 if selected else 0x3301)
+        assert struct.unpack("<I",machine.mem_read(eye+35,4))[0] == (0x9901 if selected else 0x4401)
+        assert struct.unpack("<Q",machine.mem_read(frame-32,8))[0] == (0x1101 if selected else 0x7701)
+        assert machine.reg_read(UC_ARM64_REG_X15)==pool+0x4d000
+        assert machine.reg_read(UC_ARM64_REG_SP)==pool+0x4e000
     # The wrapper is a stock Column with vertical direction and stretch alignment.
     for site, expected in ((0xcaf180, 0x97e59186), (0xcaf188, 0xf964bb60),
                            (0xcaf1ac, 0x91408f63), (0xcaf1b0, 0xf9463863)):
