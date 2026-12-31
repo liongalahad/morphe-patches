@@ -546,6 +546,12 @@
 
     .line 77
     :pswitch_e8
+    sget-object v0, Lapp/sensibo/morphe/key/PowerBridge;->context:Landroid/content/Context;
+
+    invoke-static {v0}, Lapp/sensibo/morphe/key/ApiKeyRequirement;->require(Landroid/content/Context;)Z
+
+    move-result v0
+
     if-nez v0, :cond_f5
 
     .line 78
@@ -554,9 +560,17 @@
     invoke-static {p0, p1}, Lapp/sensibo/morphe/key/SyncLog;->device(Ljava/lang/String;Ljava/lang/String;)V
 
     .line 79
-    const-string p0, "Add your API key under Settings \u2192 Morphe first."
+    # A previously selected key can have been cleared. A rejected activation
+    # must not reactivate this switch just because a new key is selected.
+    invoke-interface {v2}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
 
-    invoke-static {p0}, Lapp/sensibo/morphe/key/PowerBridge;->notice(Ljava/lang/String;)V
+    move-result-object v0
+
+    invoke-interface {v0, p0}, Landroid/content/SharedPreferences$Editor;->remove(Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
 
     .line 80
     return v1

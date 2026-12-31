@@ -13,6 +13,34 @@ public final class SettingsBridge {
             }
         };
     }
+    static void watchLegacySwitch(android.widget.CheckBox enabled, android.app.AlertDialog source,
+                                  org.json.JSONObject rule) {
+        enabled.setOnCheckedChangeListener((button, checked) -> {
+            if (checked) requireLegacy(enabled, source, rule);
+        });
+    }
+    static boolean requireLegacy(android.widget.CheckBox enabled, android.app.AlertDialog source,
+                                 org.json.JSONObject rule) {
+        var context = enabled.getContext();
+        if (ApiKeyRequirement.require(context, source)) return true;
+        enabled.setChecked(false);
+        // Reuse the retained legacy scheduler to cancel this rule while
+        // preserving its room, action, time and recurrence.
+        if (rule != null && rule.optBoolean("active")) {
+            try {
+                for (var current : ReactAlarm.list(context)) {
+                    if (!current.getString("key").equals(rule.getString("key"))) continue;
+                    if (current.optBoolean("active")) ReactAlarm.arm(context, current.put("active", false), false);
+                    rule.put("active", false);
+                    break;
+                }
+            } catch (Exception failed) {
+                android.widget.Toast.makeText(context, "Could not disable this phone schedule.",
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+        }
+        return false;
+    }
     public static void onStart(Activity a){Telemetry.appStart(a);ScheduleEditor.attach(a);ScheduleAlarms.observePermissions(a);}
     public static void onStop(Activity a){Telemetry.appStop();}
     public static void showDialog(Activity a){NativeApiKeys.open(a);}

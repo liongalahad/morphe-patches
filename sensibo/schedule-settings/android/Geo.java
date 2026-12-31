@@ -87,10 +87,14 @@ public final class Geo {
         }
         if(!GeoDecision.valid(pod)||pod.length()>32)return false;
         String k=(enter?"in:":"out:")+pod;
-        boolean key=new CredentialStore(app).isSet();
-        if(op==30)return prefs().contains(k)&&key;
+        if(op==30)return prefs().contains(k)&&new CredentialStore(app).isSet();
         if(op!=31&&op!=32)return false;
-        if(op==31&&!key){message("Add a Sensibo API key in Settings → Morphe first.");return false;}
+        if(op==31 && !ApiKeyRequirement.require(app)){
+            // Previously selected while a different credential was present.
+            prefs().edit().remove(k).apply();
+            if(!enter) waiting.remove(pod);
+            return false;
+        }
         SharedPreferences saved=prefs();
         boolean activating=op==31&&!saved.contains(k);
         var edit=saved.edit();

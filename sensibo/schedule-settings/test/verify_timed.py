@@ -95,7 +95,10 @@ class ReactAlarm {
   assert !recalculate;ScheduleAlarms.alarm(c,row.getString("key"),row.getLong("due"));
  }
 }
-class CredentialStore {CredentialStore(Context c){} boolean isSet(){return true;}}
+class ApiKeyRequirement {
+ static boolean available=true;static int requests;
+ static boolean require(Context c){if(!available)requests++;return available;}
+}
 class Telemetry {static void log(LogEvent e,String...ids){} static void attach(Context c){}}
 class LegacySchedules {static boolean conflicts(Context c,String id,Instant when){return false;}}
 class AlarmPrompt {static int count;static Runnable forActivation(){return ()->count++;}}
@@ -131,8 +134,18 @@ public class TimedTest {
   assert ScheduleAlarms.receive(new BroadcastReceiver(),app,new Intent(action))==action.equals("grant");
  }
  public static void main(String[] args) throws Exception {
+  assert route(26,"linked",null,1).equals("2");
   ScheduleEditor.attach(app);
-  choose("new",0);route(2,"new","ac",900);
+  assert route(26,"",null,1).equals("2");
+  assert route(26,"new",null,1).equals("2");
+  choose("new",0);
+  ApiKeyRequirement.available=false;
+  assert !setting("new",14) && !setting("new",12);
+  assert !setting("new",14) && !setting("new",12);
+  assert setting("new",13) && ApiKeyRequirement.requests==2;
+  assert route(26,"acOnly",null,1).equals("0") && ApiKeyRequirement.requests==2;
+  ApiKeyRequirement.available=true;
+  route(2,"new","ac",900);
   choose("new",15);app.alarms.fail=true;
   assert route(2,"new","local",910).equals("2");
   assert AlarmPrompt.count==0;
@@ -143,6 +156,10 @@ public class TimedTest {
   choose(id,16);route(2,id,"edited",915);
   route(4,id,null,0);route(2,id,"disabled",918);
   assert AlarmPrompt.count==1;
+  ApiKeyRequirement.available=false;
+  assert route(4,id,null,1).equals("2") && !ScheduleAlarms.get(app,"pod",id).enabled();
+  assert route(4,id,null,0).equals("1") && ApiKeyRequirement.requests==3;
+  ApiKeyRequirement.available=true;
   route(4,id,null,1);route(4,id,null,1);
   assert AlarmPrompt.count==2;
   choose("new",16);int token=Integer.parseInt(route(16,"new","failed",0));
@@ -152,6 +169,10 @@ public class TimedTest {
   save("new",15);assert AlarmPrompt.count==3;
   save("created",15);route(8,"created",null,0);
   assert AlarmPrompt.count==3;
+  ApiKeyRequirement.available=false;
+  assert route(26,"created",null,1).equals("2");
+  assert route(26,"created",null,0).equals("0") && ApiKeyRequirement.requests==4;
+  ApiKeyRequirement.available=true;
   route(8,"created",null,1);route(8,"created",null,1);
   assert AlarmPrompt.count==4;
   save("existing",16);assert AlarmPrompt.count==5;

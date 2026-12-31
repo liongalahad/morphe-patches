@@ -596,7 +596,7 @@ deleted_cloud:
     b after_deleted
 .global toggle_row
 toggle_row:
-    local_or_branch w2,.Ljump_original_toggle
+    local_or_branch w2,.Lcheck_cloud_toggle
     ldur x0,[x29,#-8]
     ptr x6,w6,x0,19
     route_call 4,x6,x3
@@ -609,6 +609,15 @@ toggle_row:
     ptr x1,w1,x0,15
     ldr x4,[x27,#352]
     b end_loading
+// A plain AC schedule uses Sensibo's own account. Guard only schedules
+// with an attached local Climate React action, before their enable request.
+.Lcheck_cloud_toggle:
+    tbnz w3,#4,.Ljump_original_toggle
+    ldur x0,[x29,#-8]
+    ptr x6,w6,x0,19
+    route_call 26,x6,x3
+    cbnz x14,.Lrepaint
+    b .Ljump_original_toggle
 .global toggled_cloud
 toggled_cloud:
     stur w3,[x1,#43]

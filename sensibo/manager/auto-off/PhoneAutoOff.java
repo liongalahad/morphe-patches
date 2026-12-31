@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 
 public final class PhoneAutoOff extends BroadcastReceiver {
     private static final String CHECK = "app.sensibo.morphe.AUTO_OFF_CHECK";
-    private static final int ENABLED = 2048, FAILED = 4096, MINUTES = 2047;
+    private static final int ENABLED = 2048, FAILED = 4096, KEY_REQUIRED = 8192, MINUTES = 2047;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final java.util.concurrent.ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static final Consumer<Context> PERMISSION_REPAIR = PhoneAutoOff::repair;
@@ -70,7 +70,11 @@ public final class PhoneAutoOff extends BroadcastReceiver {
         if (operation != 1) return previous | FAILED;
         int selected = selection & MINUTES;
         int enabled = (selection & ENABLED) != 0 ? selected : 0;
-        if (selected > 1439 || enabled > 0 && !new CredentialStore(app).isSet()) return previous | FAILED;
+        if (selected > 1439) return previous | FAILED;
+        if ((selection & ENABLED) != 0 && !ApiKeyRequirement.require(app)) {
+            if (duration > 0 && !configure(app, id, 0, duration)) return previous | FAILED;
+            return (previous & MINUTES) | KEY_REQUIRED;
+        }
         return configure(app, id, enabled, selected) ? selection : previous | FAILED;
     }
 

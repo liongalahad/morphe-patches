@@ -99,6 +99,10 @@ public record PendingIntent(android.net.Uri data) {
 import android.content.*;
 import android.os.SystemClock;
 import android.provider.Settings;
+class ApiKeyRequirement {
+ static boolean available=true;static int requests;
+ static boolean require(Context c){if(!available)requests++;return available;}
+}
 class CredentialStore {
  CredentialStore(Context ctx){}
  boolean isSet(){return true;}
@@ -122,6 +126,12 @@ public class AutoOffAlarmTest {
   PhoneAutoOff.attach(owner);
   var prefs=owner.getSharedPreferences("morphe_phone_auto_off",0);
   assert owner.alarms.pending.isEmpty();
+  ApiKeyRequirement.available=false;
+  assert PhoneAutoOff.dispatch("pod",1,2048)==8192;
+  assert PhoneAutoOff.dispatch("pod",1,2048|20)==8192;
+  assert PhoneAutoOff.dispatch("pod",0,0)==0 && ApiKeyRequirement.requests==2;
+  assert owner.alarms.pending.isEmpty() && BatteryPrompt.offers==0;
+  ApiKeyRequirement.available=true;
   assert PhoneAutoOff.dispatch("pod",1,2048|20)==(2048|20);
   long initial=due(owner);
   assert initial==SystemClock.now+1_000 && BatteryPrompt.offers==1;
@@ -147,7 +157,13 @@ public class AutoOffAlarmTest {
   SystemClock.now=2_000;
   AlarmPermissions.refresh(owner);
   assert due(owner)==SystemClock.now+5*AutoOffCycle.MINUTE;
+  ApiKeyRequirement.available=false;
+  assert PhoneAutoOff.dispatch("pod",1,2048|40)==(8192|20);
+  assert ApiKeyRequirement.requests==3 && owner.alarms.pending.isEmpty();
   assert PhoneAutoOff.dispatch("pod",1,20)==20;
+  ApiKeyRequirement.available=true;
+  assert PhoneAutoOff.dispatch("pod",0,0)==20;
+  assert ApiKeyRequirement.requests==3;
   AlarmPermissions.refresh(owner);
   assert owner.alarms.pending.isEmpty();
   assert BatteryPrompt.offers==1;

@@ -79,7 +79,10 @@ public final class VerifyManagerDex {
             .flatMap(m -> instructions(m).stream())
             .noneMatch(i -> i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference ref
                     && ref.getDefiningClass().equals("Landroid/content/ClipboardManager;"));
+        requireCalls(apk.get("ApiKeyRequirement.hasSelected"), "CredentialStore.isSet");
+        requireCalls(apk.get("ApiKeyRequirement.require/2"), "ApiKeyRequirement.hasSelected", "NativeApiKeys.requestSelection");
         if (apk.containsKey("PhoneAutoOff.configure")) {
+            requireCalls(apk.get("PhoneAutoOff.dispatch"), "ApiKeyRequirement.require");
             requireCalls(apk.get("PhoneAutoOff.configure"), "BatteryPrompt.timedActivated");
             requireCalls(apk.get("PhoneAutoOff.repair"), "PhoneAutoOff.arm", "AlarmPermissions.exactAlarmsAllowed");
         }
@@ -89,6 +92,14 @@ public final class VerifyManagerDex {
             System.out.println("Auto Off-only DEX includes both permission links and its enable hook.");
             return;
         }
+        requireCalls(apk.get("PowerBridge.setting"), "ApiKeyRequirement.require");
+        requireCalls(apk.get("Geo.route"), "ApiKeyRequirement.require");
+        requireCalls(apk.get("ScheduleEditor.setting"), "ScheduleEditor.requireAction");
+        requireCalls(apk.get("ScheduleEditor.requireAction"), "ApiKeyRequirement.require", "ScheduleAlarms.cancel");
+        requireCalls(apk.get("ScheduleEditor.route"), "ApiKeyRequirement.require");
+        requireCalls(apk.get("Morphe.edit"), "SettingsBridge.watchLegacySwitch");
+        requireCalls(apk.get("SettingsBridge.requireLegacy"), "ApiKeyRequirement.require", "ReactAlarm.arm");
+        requireCalls(apk.get("Morphe.lambda$schedules$7$app-sensibo-morphe-key-Morphe"), "ApiKeyRequirement.require");
         Method overlay = apk.get("InlineReact.route");
         assert instructions(overlay).get(0).getOpcode() == Opcode.RETURN_VOID;
         Method settingsPage = apk.get("MorpheSettings.onCreate");

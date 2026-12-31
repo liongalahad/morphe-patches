@@ -86,22 +86,18 @@ public final class ScheduleEditor {
                     draft.choose(ScheduleRule.Action.USE_EXISTING);
                     return true;
                 case 14:
-                    if (!new CredentialStore(context).isSet()) {
-                        Telemetry.log(LogEvent.SCHEDULE_NO_KEY, pod, value);
-                        feedback("Add a Sensibo API key in Settings → Morphe first.");
-                        return false;
-                    }
+                    if (!requireAction(pod, value)) return false;
                     pending = true;
                     Telemetry.log(LogEvent.SCHEDULE_TICK, pod, value);
                     return true;
                 case 15:
-                    if (pending) {
+                    if (pending && requireAction(pod, value)) {
                         draft.choose(ScheduleRule.Action.TURN_OFF);
                         Telemetry.log(LogEvent.SCHEDULE_OFF, pod, value);
                     }
                     return pending;
                 case 16:
-                    if (pending) {
+                    if (pending && requireAction(pod, value)) {
                         draft.choose(ScheduleRule.Action.TURN_ON);
                         Telemetry.log(LogEvent.SCHEDULE_ON, pod, value);
                     }
@@ -131,13 +127,10 @@ public final class ScheduleEditor {
                     return pending;
                 case 24:
                 case 25:
+                    if (pending && !requireAction(pod, value)) return true;
                     if (pending && !draft.checked()) {
                         Telemetry.log(LogEvent.SCHEDULE_NO_CHOICE, pod, value);
                         feedback("Choose Climate React On or Off before saving.");
-                        return true;
-                    }
-                    if (pending && !new CredentialStore(context).isSet()) {
-                        feedback("Add a Sensibo API key in Settings → Morphe first.");
                         return true;
                     }
                     if (saving.busy(pod + ":" + value,now)) {
@@ -243,6 +236,7 @@ public final class ScheduleEditor {
                 case 4: {
                     LocalRow row=ScheduleAlarms.get(context,pod,id);
                     if(row==null) return STOP;
+                    if (minute != 0 && !row.enabled() && !ApiKeyRequirement.require(context)) return STOP;
                     ScheduleAlarms.put(context,row.enabled(minute!=0,Instant.now()));
                     Telemetry.log(LogEvent.SCHEDULE_SAVED,pod,id);
                     if(!row.enabled() && minute!=0) AlarmPrompt.forActivation().run();
@@ -336,6 +330,11 @@ public final class ScheduleEditor {
                     ScheduleRule.Action a=saved.load(pod,id);
                     return a==ScheduleRule.Action.USE_EXISTING?STOCK:a==ScheduleRule.Action.TURN_ON?OK:STOP;
                 }
+                case 26: // Before enabling a stock schedule with a locally linked action.
+                    if ("new".equals(id)) return STOP;
+                    if (minute != 0 && saved.load(pod,id) != ScheduleRule.Action.USE_EXISTING
+                            && !ApiKeyRequirement.require(context)) return STOP;
+                    return STOCK;
                 case 8: // Stock enabled state changed.
                     if(saved.load(pod,id)!=ScheduleRule.Action.USE_EXISTING) {
                         if(minute==0) ScheduleAlarms.cancel(context,pod,id);
@@ -356,9 +355,31 @@ public final class ScheduleEditor {
             }
         } catch(Exception ex) {
             Telemetry.log(LogEvent.SCHEDULE_EDITOR_FAILED,pod,id);
+            if(op==26) return STOP;
             if(op!=1 && op!=7) feedback("Could not update the Climate React schedule.");
             return STOP;
         }
+    }
+
+    private static boolean requireAction(String pod, String id) {
+        if (ApiKeyRequirement.require(context)) return true;
+        pending = false;
+        draft.choose(ScheduleRule.Action.USE_EXISTING);
+        LocalRow local = ScheduleAlarms.get(context, pod, id);
+        if (local != null && local.enabled()) {
+            try {
+                ScheduleAlarms.put(context, local.enabled(false, Instant.now()));
+            } catch (Exception failed) {
+                feedback("Could not disable this phone schedule.");
+            }
+        }
+        if (saved.load(pod, id) != ScheduleRule.Action.USE_EXISTING) {
+            saved.delete(pod, id);
+            ScheduleAlarms.cancel(context, pod, id);
+        }
+        initialAction = ScheduleRule.Action.USE_EXISTING;
+        Telemetry.log(LogEvent.SCHEDULE_NO_KEY, pod, id);
+        return false;
     }
 
     private static void feedback(String message) {

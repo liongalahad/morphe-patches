@@ -72,6 +72,29 @@ public final class NativeApiKeys {
         }
     }
 
+    static void requestSelection(AlertDialog source) {
+        Activity owner = host.get();
+        if (owner == null) return;
+        MAIN.post(() -> {
+            if (!resumed || host.get() != owner || owner.isFinishing() || owner.isDestroyed()
+                    || confirmation != null || (source != null ? !source.isShowing() : !owner.hasWindowFocus())) return;
+            AlertDialog dialog = KeyDialog.create(owner, "API key required",
+                    "Select a Sensibo API key to use this setting. If no keys are available, tap + to create one, then select it.",
+                    "Open API key settings", () -> {
+                        if (source == null || !MorpheRoot.enterFromDialog(owner, source)) open(owner);
+                    }, true);
+            dialog.setOnDismissListener(ignored -> {
+                if (confirmation == dialog) confirmation = null;
+            });
+            try {
+                dialog.show();
+                confirmation = dialog;
+            } catch (WindowManager.BadTokenException closing) {
+                // The initiating page closed before the prompt was shown.
+            }
+        });
+    }
+
     static void enter(MorpheRoot root) {
         if (backState == BackState.RETIRING || backState == BackState.RETURNING) {
             reenter = true;

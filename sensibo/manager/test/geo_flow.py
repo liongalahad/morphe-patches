@@ -21,6 +21,7 @@ public class Application {
 import java.util.*;
 import org.json.*;
 class BatteryPrompt {static int activations;static void activated(){activations++;}}
+class ApiKeyRequirement {static int requests;static boolean require(Application a){if(!CredentialStore.key)requests++;return CredentialStore.key;}}
 class CredentialStore {static boolean key;CredentialStore(Application a){}boolean isSet(){return key;}}
 class Telemetry { static void attach(Application a){} static void log(LogEvent e,String...args){} }
 class ScheduleTransport {
@@ -46,7 +47,10 @@ class Flow {
   var app=new Application();Geo.init(app);
   var enabled=app.getSharedPreferences("FlutterSharedPreferences",0);
   assert !Geo.route(31,"ac1","",true) && BatteryPrompt.activations==0;
+  assert !Geo.route(31,"ac1","",false) && ApiKeyRequirement.requests==2;
+  assert !Geo.route(30,"ac1","",true) && ApiKeyRequirement.requests==2;
   CredentialStore.key=true;
+  assert !Geo.route(30,"ac1","",false);
   assert Geo.route(31,"ac1","",true) && BatteryPrompt.activations==1;
   assert Geo.route(31,"ac1","",true) && BatteryPrompt.activations==1;
   assert Geo.route(30,"ac1","",true)&&!Geo.route(30,"ac1","",false);

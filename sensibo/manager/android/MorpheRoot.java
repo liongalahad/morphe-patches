@@ -18,6 +18,17 @@ final class MorpheRoot {
     private final TextView status;
     private final View keyRow;
     private static MorpheRoot active;
+    private android.app.AlertDialog returnDialog;
+
+    static boolean enterFromDialog(Activity owner, android.app.AlertDialog source) {
+        if (active == null || active.owner != owner) {
+            source.dismiss();
+            return false;
+        }
+        active.returnDialog = source;
+        NativeApiKeys.enter(active);
+        return true;
+    }
 
     static void open(Activity owner) {
         if(owner==null || owner.isFinishing() || owner.isDestroyed()) return;
@@ -60,6 +71,10 @@ final class MorpheRoot {
     void show(){
         String label=ActiveKey.refresh(owner);status.setText(label);
         keyRow.setContentDescription("Sensibo API key, "+label);dialog.show();
+        if (returnDialog != null) {
+            returnDialog.show();
+            returnDialog = null;
+        }
     }
     void afterDraw(Runnable action){
         View decor=dialog.getWindow().getDecorView();
@@ -72,7 +87,10 @@ final class MorpheRoot {
         View decor=owner.getWindow().getDecorView();
         decor.postOnAnimation(()->decor.postOnAnimation(action));
     }
-    void hide(){dialog.hide();}
+    void hide(){
+        if (returnDialog != null) returnDialog.hide();
+        dialog.hide();
+    }
     void dispatch(Intent intent) throws ReflectiveOperationException {
         // Sensibo 6029 exposes the Flutter embedding's public onNewIntent.
         owner.getClass().getMethod("onNewIntent",Intent.class).invoke(owner,intent);

@@ -10,6 +10,8 @@
 # instance fields
 .field final a:Landroid/app/Activity;
 
+.field private editor:Landroid/app/AlertDialog;
+
 .field final bg:I
 
 .field final bold:Landroid/graphics/Typeface;
@@ -1382,6 +1384,10 @@
 
     invoke-virtual {v2}, Landroid/app/AlertDialog;->show()V
 
+    iput-object v2, v1, Lapp/sensibo/morphe/key/Morphe;->editor:Landroid/app/AlertDialog;
+
+    invoke-static {v5, v2, v7}, Lapp/sensibo/morphe/key/SettingsBridge;->watchLegacySwitch(Landroid/widget/CheckBox;Landroid/app/AlertDialog;Lorg/json/JSONObject;)V
+
     .line 146
     if-eqz v7, :cond_2a2
 
@@ -1866,6 +1872,16 @@
 
     const/4 v6, 0x0
 
+    invoke-virtual/range {p4 .. p4}, Landroid/widget/CheckBox;->isChecked()Z
+    move-result v7
+    if-eqz v7, :check_time
+    move-object/from16 v8, p4
+    move-object/from16 v7, p10
+    invoke-static {v8, v7, v0}, Lapp/sensibo/morphe/key/SettingsBridge;->requireLegacy(Landroid/widget/CheckBox;Landroid/app/AlertDialog;Lorg/json/JSONObject;)Z
+    move-result v7
+    if-nez v7, :check_time
+    return-void
+    :check_time
     aget v7, p1, v6
 
     if-gez v7, :cond_17
@@ -1890,34 +1906,8 @@
 
     goto/16 :goto_13c
 
-    .line 150
-    :cond_23
-    invoke-virtual/range {p4 .. p4}, Landroid/widget/CheckBox;->isChecked()Z
-
-    move-result v7
-
-    if-eqz v7, :cond_3c
-
-    new-instance v7, Lapp/sensibo/morphe/key/CredentialStore;
-
-    iget-object v8, p0, Lapp/sensibo/morphe/key/Morphe;->a:Landroid/app/Activity;
-
-    invoke-direct {v7, v8}, Lapp/sensibo/morphe/key/CredentialStore;-><init>(Landroid/content/Context;)V
-
-    invoke-virtual {v7}, Lapp/sensibo/morphe/key/CredentialStore;->isSet()Z
-
-    move-result v7
-
-    if-nez v7, :cond_3c
-
-    const-string p1, "Save your API key first."
-
-    invoke-virtual {p0, p1}, Lapp/sensibo/morphe/key/Morphe;->error(Ljava/lang/String;)V
-
-    return-void
-
     .line 152
-    :cond_3c
+    :cond_23
     :try_start_3c
     new-instance v7, Lorg/json/JSONObject;
 
@@ -2409,6 +2399,13 @@
 .method synthetic lambda$edit$9$app-sensibo-morphe-key-Morphe(Ljava/util/ArrayList;[ILandroid/widget/TextView;)V
     .registers 7
 
+    iget-object v0, p0, Lapp/sensibo/morphe/key/Morphe;->a:Landroid/app/Activity;
+    iget-object v1, p0, Lapp/sensibo/morphe/key/Morphe;->editor:Landroid/app/AlertDialog;
+    invoke-static {v0, v1}, Lapp/sensibo/morphe/key/ApiKeyRequirement;->require(Landroid/content/Context;Landroid/app/AlertDialog;)Z
+    move-result v0
+    if-nez v0, :check_rooms
+    return-void
+    :check_rooms
     .line 115
     invoke-virtual {p1}, Ljava/util/ArrayList;->isEmpty()Z
 
@@ -2533,25 +2530,12 @@
     .registers 4
 
     .line 99
-    new-instance p2, Lapp/sensibo/morphe/key/CredentialStore;
-
     iget-object v0, p0, Lapp/sensibo/morphe/key/Morphe;->a:Landroid/app/Activity;
-
-    invoke-direct {p2, v0}, Lapp/sensibo/morphe/key/CredentialStore;-><init>(Landroid/content/Context;)V
-
-    invoke-virtual {p2}, Lapp/sensibo/morphe/key/CredentialStore;->isSet()Z
-
+    invoke-static {v0, p1}, Lapp/sensibo/morphe/key/ApiKeyRequirement;->require(Landroid/content/Context;Landroid/app/AlertDialog;)Z
     move-result p2
-
     if-nez p2, :cond_13
-
-    const-string p1, "Save your Sensibo API key under Morphe first."
-
-    invoke-virtual {p0, p1}, Lapp/sensibo/morphe/key/Morphe;->error(Ljava/lang/String;)V
-
     return-void
 
-    .line 100
     :cond_13
     invoke-virtual {p1}, Landroid/app/AlertDialog;->dismiss()V
 

@@ -284,8 +284,9 @@ static P invoke(JNIEnv *e,Args *a) {
         // Screen-only ScheduleUi, not the API ScheduleResponse.
         pod=field(a,a->a,43); id=field(a,a->a,39);
         if(pod==a->nil || id==a->nil) return 0;
-    } else if(op==4||op==7||op==8) {
+    } else if(op==4||op==7||op==8||op==26) {
         pod=field(a,a->a,11);id=field(a,a->a,7);
+        if(op==26 && (!pod || pod==a->nil || !id || id==a->nil)) return 2;
         if(op==4&&!local(id)) return 0;
         if(op==4 && a->c && a->c!=a->nil) {
             // A stale phone row must never be passed to the cloud API. Only

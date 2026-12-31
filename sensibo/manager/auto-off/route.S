@@ -82,7 +82,16 @@ auto_off_save:
     orr w4,w4,w6,lsl #11
     mov w3,#1
     bl dispatch_device
+    tbnz w0,#13,missing_key
     tbnz w0,#12,restore_switch
+    mov x0,x22
+    b local_success
+missing_key:
+    // The credential dialog is the feedback for this rejection. Restore the
+    // saved switch and repaint through the existing local UI callback.
+    bl as_enabled
+    ldur x5,[x29,#-8]
+    stur w0,[x5,#23]
     mov x0,x22
     b local_success
 restore_switch:

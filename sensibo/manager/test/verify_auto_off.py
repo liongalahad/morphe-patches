@@ -70,6 +70,7 @@ for address, continuation in [(0xa9add0, 0xa9add4), (0xcce9f8, 0xcce9fc)]:
 assert run(0xa9ae0c, 2048 | 35)[2:] == (35, [(b"pod-01", 0, 0)])
 assert run(0xcad254, 2048 | 55, minutes=55, enabled=True)[::3] == (0xcad394, [(b"pod-01", 1, 2048 | 55)])
 assert run(0xcad254, 55, minutes=55)[::3] == (0xcad394, [(b"pod-01", 1, 55)])
+assert run(0xcad254, 8192, minutes=0, enabled=True)[::3] == (0xcad394, [(b"pod-01", 1, 2048)])
 assert run(0xcad254, 4096, minutes=55, enabled=True)[::3] == (0xcad3c8, [(b"pod-01", 1, 2048 | 55)])
 assert run(0xcad254, 0, minutes=55, enabled=True, policy=False)[::3] == (0xcad258, [])
 assert run(0xcad254, 0, minutes=55, enabled=True, callback=False)[::3] == (0xcad3c8, [])

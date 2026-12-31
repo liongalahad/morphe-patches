@@ -81,6 +81,7 @@ public class AlertDialog {
  public void setOwnerActivity(Activity activity){owner=activity;}
  public Activity getOwnerActivity(){return owner;}
  public void setOnDismissListener(Consumer<AlertDialog> callback){dismissed=callback;}
+ public boolean isShowing(){return shown==this;}
  public void show(){shown=this;}
  public void dismiss(){shown=null;if(dismissed!=null)dismissed.accept(this);}
  public void confirm(){if(allowed!=null)allowed.accept(this,0);dismiss();}
@@ -104,6 +105,7 @@ class MorpheRoot {
  int dispatches, displays, hides;
  Runnable drawn;
  void show(){displays++;}
+ static boolean enterFromDialog(Activity owner,android.app.AlertDialog source){return false;}
  void hide(){hides++;}
  void afterDraw(Runnable action){drawn=action;}
  void afterPickerFrame(Runnable action){action.run();}
@@ -291,6 +293,21 @@ public class ApiKeyFixture {
   }
   CredentialStore.saved=null;
   assert ActiveKey.refresh(owner).equals("No key selected");
+  for (int attempt=0;attempt<3;attempt++) {
+    assert !ApiKeyRequirement.require(owner); Handler.run();
+    var prompt=AlertDialog.shown;
+    assert prompt!=null && prompt.positive.equals("Open API key settings");
+    assert prompt.message.toString().contains("If no keys are available, tap +");
+    assert !ApiKeyRequirement.require(owner); Handler.run(); assert AlertDialog.shown==prompt;
+    if(attempt==2){owner.started=false;prompt.confirm();assert owner.started;}
+    else prompt.dismiss();
+    assert AlertDialog.shown==null && CredentialStore.saved==null;
+  }
+  NativeApiKeys.stop(owner);
+  assert !ApiKeyRequirement.require(owner); Handler.run(); assert AlertDialog.shown==null;
+  NativeApiKeys.resume(owner);
+  CredentialStore.saved=fake.clone();
+  assert ApiKeyRequirement.require(owner) && AlertDialog.shown==null;
  }
 }""",
 }
@@ -302,6 +319,6 @@ with tempfile.TemporaryDirectory() as directory:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"package {name.rsplit('/', 1)[0].replace('/', '.')};\n{body}")
     controller = Path(__file__).resolve().parents[1] / "android/NativeApiKeys.java"
-    subprocess.run(["javac", "-d", root, controller, controller.with_name("ActiveKey.java"), *root.rglob("*.java")], check=True)
+    subprocess.run(["javac", "-d", root, controller, controller.with_name("ActiveKey.java"), controller.with_name("ApiKeyRequirement.java"), *root.rglob("*.java")], check=True)
     subprocess.run(["java", "-ea", "-cp", root, "app.sensibo.morphe.key.ApiKeyFixture"], check=True)
 print("Native key controller: select, cancel, save failure, secure handoff, legacy matching, named status, switch, restart, redaction, reveal and clear passed.")
