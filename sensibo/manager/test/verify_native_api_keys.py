@@ -63,6 +63,18 @@ public class AlertDialog {
   public AlertDialog show(){dialog.show();return dialog;}
  }
 }""",
+    "app/sensibo/morphe/key/KeyDialog": """import android.app.*;
+class KeyDialog {
+ static AlertDialog create(Activity owner,String title,CharSequence message,String action,Runnable accept,boolean cancel) {
+  assert cancel==!action.equals("Hide");
+  var builder=new AlertDialog.Builder(owner).setTitle(title).setMessage(message)
+     .setPositiveButton(action,(dialog,which)->{if(accept!=null)accept.run();});
+  if(cancel)builder.setNegativeButton("Cancel",null);
+  var dialog=builder.create();
+  dialog.setOwnerActivity(owner);
+  return dialog;
+ }
+}""",
     "android/widget/Toast": """public class Toast {
  public static final int LENGTH_SHORT=0;
  public static Toast makeText(Object owner,String message,int duration){return new Toast();}

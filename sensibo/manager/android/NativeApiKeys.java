@@ -78,19 +78,15 @@ public final class NativeApiKeys {
             Arrays.fill(key, (byte) 0);
             return;
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(owner);
+        AlertDialog dialog;
         char[] visible = new char[reveal ? key.length : 0];
         if (reveal) {
             for (int i = 0; i < key.length; i++) visible[i] = (char) key[i];
             Arrays.fill(key, (byte) 0);
-            builder.setTitle("Sensibo API key")
-                .setMessage(CharBuffer.wrap(visible))
-                .setPositiveButton("Hide", null);
+            dialog = KeyDialog.create(owner, "Sensibo API key", CharBuffer.wrap(visible), "Hide", null, false);
         } else {
-            builder.setTitle("Use this Sensibo API key?")
-                .setMessage("Save the selected key for Morphe automations on this device.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Use key", (ignored, which) -> {
+            dialog = KeyDialog.create(owner, "Use this Sensibo API key?",
+                "Save the selected key for Morphe automations on this device.", "Use key", () -> {
                     try {
                         new CredentialStore(owner).save(key);
                         toast(owner, "Sensibo API key saved.");
@@ -99,10 +95,8 @@ public final class NativeApiKeys {
                     } finally {
                         Arrays.fill(key, (byte) 0);
                     }
-                });
+                }, true);
         }
-        AlertDialog dialog = builder.create();
-        dialog.setOwnerActivity(owner);
         dialog.setOnDismissListener(ignored -> {
             Arrays.fill(key, (byte) 0);
             Arrays.fill(visible, (char) 0);
@@ -124,11 +118,8 @@ public final class NativeApiKeys {
     }
 
     static void clear(Activity owner, Runnable refresh) {
-        new AlertDialog.Builder(owner)
-            .setTitle("Clear the saved Sensibo API key?")
-            .setMessage("This removes the key from Morphe on this device.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear", (ignored, which) -> {
+        KeyDialog.create(owner, "Clear the saved Sensibo API key?",
+            "This removes the key from Morphe on this device.", "Clear", () -> {
                 try {
                     new CredentialStore(owner).clear();
                     refresh.run();
@@ -136,8 +127,7 @@ public final class NativeApiKeys {
                 } catch (Exception failed) {
                     toast(owner, "Could not clear the saved key.");
                 }
-            })
-            .show();
+            }, true).show();
     }
 
     private static void toast(Activity owner, String message) {

@@ -50,6 +50,10 @@ public final class VerifyManagerDex {
         requireCalls(apk.get("MorpheSettings.attach"), "NativeApiKeys.attach");
         requireCalls(apk.get("MorpheSettings.onCreate"), "NativeApiKeys.open");
         requireCalls(apk.get("NativeApiKeys.open"), "Landroid/app/Activity;.startActivity");
+        requireCalls(apk.get("KeyDialog.create"), "KeyDialog.label", "KeyDialog.button", "KeyDialog.rounded",
+                "Landroid/widget/ScrollView;.addView");
+        requireCalls(apk.get("NativeApiKeys.present"), "KeyDialog.create", "Landroid/view/Window;.addFlags");
+        requireCalls(apk.get("NativeApiKeys.clear"), "KeyDialog.create");
         requireCalls(apk.get("NativeApiKeys.offer"), "NativeApiKeys.valid", "Landroid/os/Handler;.post");
         assert apk.values().stream().filter(m -> m.getName().startsWith("lambda$present"))
             .flatMap(m -> instructions(m).stream())
