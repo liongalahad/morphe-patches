@@ -11,6 +11,7 @@ import android.view.WindowManager;
 import android.widget.Toast;
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
+import java.nio.CharBuffer;
 
 /** Receives only a stock API-key row's explicit selection. */
 public final class NativeApiKeys {
@@ -66,43 +67,59 @@ public final class NativeApiKeys {
         return true;
     }
 
-    private static void offer(byte[] key) {
-        if (!valid(key) || !MAIN.post(() -> confirm(key))) Arrays.fill(key, (byte) 0);
+    private static void offer(byte[] key, boolean reveal) {
+        if (!valid(key) || !MAIN.post(() -> present(key, reveal))) Arrays.fill(key, (byte) 0);
     }
 
-    private static void confirm(byte[] key) {
+    private static void present(byte[] key, boolean reveal) {
         Activity owner = host.get();
         if (owner == null || owner.isFinishing() || owner.isDestroyed() || !owner.hasWindowFocus()
                 || confirmation != null) {
             Arrays.fill(key, (byte) 0);
             return;
         }
-        AlertDialog dialog = new AlertDialog.Builder(owner)
-            .setTitle("Use this Sensibo API key?")
-            .setMessage("Save the selected key for Morphe automations on this device.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Use key", (ignored, which) -> {
-                try {
-                    new CredentialStore(owner).save(key);
-                    toast(owner, "Sensibo API key saved.");
-                } catch (Exception failed) {
-                    toast(owner, "Could not securely store the key.");
-                } finally {
-                    Arrays.fill(key, (byte) 0);
-                }
-            })
-            .create();
+        AlertDialog.Builder builder = new AlertDialog.Builder(owner);
+        char[] visible = new char[reveal ? key.length : 0];
+        if (reveal) {
+            for (int i = 0; i < key.length; i++) visible[i] = (char) key[i];
+            Arrays.fill(key, (byte) 0);
+            builder.setTitle("Sensibo API key")
+                .setMessage(CharBuffer.wrap(visible))
+                .setPositiveButton("Hide", null);
+        } else {
+            builder.setTitle("Use this Sensibo API key?")
+                .setMessage("Save the selected key for Morphe automations on this device.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Use key", (ignored, which) -> {
+                    try {
+                        new CredentialStore(owner).save(key);
+                        toast(owner, "Sensibo API key saved.");
+                    } catch (Exception failed) {
+                        toast(owner, "Could not securely store the key.");
+                    } finally {
+                        Arrays.fill(key, (byte) 0);
+                    }
+                });
+        }
+        AlertDialog dialog = builder.create();
         dialog.setOwnerActivity(owner);
         dialog.setOnDismissListener(ignored -> {
             Arrays.fill(key, (byte) 0);
+            Arrays.fill(visible, (char) 0);
             if (confirmation == dialog) confirmation = null;
         });
         try {
-            if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            if (dialog.getWindow() == null) {
+                Arrays.fill(key, (byte) 0);
+                Arrays.fill(visible, (char) 0);
+                return;
+            }
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             dialog.show();
             confirmation = dialog;
         } catch (WindowManager.BadTokenException closed) {
             Arrays.fill(key, (byte) 0);
+            Arrays.fill(visible, (char) 0);
         }
     }
 

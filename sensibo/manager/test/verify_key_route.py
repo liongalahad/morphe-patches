@@ -63,3 +63,75 @@ assert not select(b"", 94, True)
 assert not select(b"test", 95, True)
 assert not select(b"test", 94, False)
 print("ARM64 native key-row hook preserves Dart return state and accepts only bounded stock selections.")
+
+
+def verify_key_layout():
+    from unicorn.arm64_const import (
+        UC_ARM64_REG_X2, UC_ARM64_REG_X8, UC_ARM64_REG_X9,
+        UC_ARM64_REG_X27, UC_ARM64_REG_X28, UC_ARM64_REG_X29,
+    )
+    machine = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+    for address, size in [(0xcae000, 0x2000), (0xedf000, 0x1000)]:
+        machine.mem_map(address, size)
+        machine.mem_write(address, code[address:address + size])
+    pool = 0x2000000
+    machine.mem_map(pool, 0x50000)
+    machine.reg_write(UC_ARM64_REG_X27, pool)
+    bullet_string = pool + 0x40001
+    machine.mem_write(pool + 0x2c380, struct.pack("<Q", bullet_string))
+    # Confirm display reads only the fixed mask, even with an inaccessible model.
+    machine.reg_write(UC_ARM64_REG_X8, 0)
+    machine.emu_start(0xcaeeb4, 0xcaeebc)
+    assert machine.reg_read(UC_ARM64_REG_X9) == bullet_string
+
+    # Follow the real mask constructor up to the stock two-byte-string multiply.
+    machine.emu_start(0xcaeec8, 0xcaeecc)
+    assert machine.reg_read(UC_ARM64_REG_X1) == bullet_string
+    assert machine.reg_read(UC_ARM64_REG_X2) == 6 << 1
+    assert struct.unpack_from("<I", code, 0xcaeecc)[0] == (0x94000000 | (((0x84b79c-0xcaeecc)//4)&0x3ffffff))
+
+    # Give every child a distinct synthetic identity. The bounded Column must get
+    # Text(name), followed by a Row containing the mask and three actions.
+    frame = pool + 0x41000
+    array, actions = [frame + i * 0x100 + 1 for i in range(1, 3)]
+    name, select_button, delete_button, mask_text, reveal_button = [frame + i * 0x100 + 1 for i in range(5, 10)]
+    machine.reg_write(UC_ARM64_REG_X29, frame)
+    machine.reg_write(UC_ARM64_REG_X28, 0)
+    machine.mem_write(frame - 24, struct.pack("<Q", reveal_button))
+    machine.reg_write(UC_ARM64_REG_X2, array)
+    machine.emu_start(0xcaee2c, 0xcaeea8)
+    machine.reg_write(UC_ARM64_REG_X2, actions)
+    machine.mem_write(frame - 56, struct.pack("<Q", select_button))
+    machine.mem_write(array + 15, struct.pack("<III", delete_button, 0, name))
+    machine.mem_write(actions + 15, struct.pack("<I", mask_text))
+    machine.emu_start(0xcaf0b0, 0xcaf0c0)
+    assert struct.unpack("<IIII", machine.mem_read(actions + 15, 16)) == (mask_text, reveal_button, select_button, delete_button)
+    machine.emu_start(0xcaf14c, 0xcaf150)
+    assert machine.reg_read(UC_ARM64_REG_X0) == name
+    # Inspect the actual eye widget built for the same row. No model is consulted
+    # when assigning the Show tooltip or the icon and callback.
+    eye, callback, show_label = frame + 0x1001, frame + 0x1101, frame + 0x1201
+    machine.mem_write(array + 19, struct.pack("<I", callback))
+    machine.mem_write(pool + 0xaf70, struct.pack("<Q", show_label))
+    machine.mem_write(frame - 24, struct.pack("<Q", eye))
+    machine.reg_write(UC_ARM64_REG_X0, reveal_button)
+    machine.emu_start(0xcaef88, 0xcaef8c)
+    for field, expected in ((31, eye), (59, callback), (83, show_label)):
+        assert struct.unpack("<I", machine.mem_read(reveal_button + field, 4))[0] == expected
+    # Tapping an eye and tapping a check on the same model must use different modes.
+    closure, context = frame+0xb01, frame+0xc01
+    machine.mem_write(frame+16, struct.pack("<Q",closure))
+    machine.mem_write(closure+31, struct.pack("<I",context))
+    machine.reg_write(UC_ARM64_REG_X22, frame+0xd01)
+    for parent, mode in [(frame+0xd01,1), (frame+0xe01,0)]:
+        machine.mem_write(context+11, struct.pack("<I",parent))
+        machine.emu_start(0xcaf3dc, 0xcaf3e0)
+        assert machine.reg_read(UC_ARM64_REG_X2)==mode
+    # The wrapper is a stock Column with vertical direction and stretch alignment.
+    for site, expected in ((0xcaf180, 0x97e59186), (0xcaf188, 0xf964bb60),
+                           (0xcaf1ac, 0x91408f63), (0xcaf1b0, 0xf9463863)):
+        assert struct.unpack_from("<I", code, site)[0] == expected
+
+
+verify_key_layout()
+print("Native key layout uses separate name and masked-action lines with distinct Show, Select and Delete controls.")

@@ -51,7 +51,7 @@ public final class VerifyManagerDex {
         requireCalls(apk.get("MorpheSettings.onCreate"), "NativeApiKeys.open");
         requireCalls(apk.get("NativeApiKeys.open"), "Landroid/app/Activity;.startActivity");
         requireCalls(apk.get("NativeApiKeys.offer"), "NativeApiKeys.valid", "Landroid/os/Handler;.post");
-        assert apk.values().stream().filter(m -> m.getName().startsWith("lambda$confirm"))
+        assert apk.values().stream().filter(m -> m.getName().startsWith("lambda$present"))
             .flatMap(m -> instructions(m).stream())
             .anyMatch(i -> i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference ref
                 && simple(ref.getDefiningClass()).equals("CredentialStore") && ref.getName().equals("save"));

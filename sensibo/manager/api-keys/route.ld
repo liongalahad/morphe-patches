@@ -1,2 +1,11 @@
 SECTIONS { .text 0xedf400 : { *(.text) } }
 key_callback = 0xee0090;
+actions_ready = 0xcaf0c0;
+name_ready = 0xcaf150;
+allocate_reveal_callback = 0xcaed5c;
+multiply_mask = 0xcaeecc;
+allocate_mask_style = 0xcaeed4;
+allocate_reveal_button = 0xcaef84;
+reveal_button_ready = 0xcaef8c;
+dispatch_key = 0xcaf3e0;
+parts_ready = 0xcaeea8;

@@ -16,6 +16,40 @@ internal fun patchNativeApiKeys() {
         Triple(0x80e4a0, 0xf9428c00u, 0xd503201fu),
         // Keep request/status diagnostics without attaching response-body text.
         Triple(0x632bbc, 0x940000afu, 0xf943e760u),
+        // Use the two original spacing allocations for the reveal context and callback.
+        Triple(0xcaed1c, 0xd2800201u, 0xd2800021u),
+        Triple(0xcaed20, 0x97e8d74eu, 0x940894e6u),
+        Triple(0xcaed24, 0xa9460740u, 0x1408c1ebu),
+        Triple(0xcaed5c, 0x97e8d58du, 0x940895cfu),
+        // Root intermediate row parts in a private array, then discard it after layout.
+        Triple(0xcaee2c, 0xf96b0b61u, 0x1408c1e1u),
+        // Render six bullets. The real key never enters the Flutter Text widget.
+        Triple(0xcaeeb4, 0xb840b109u, 0x9140b369u),
+        Triple(0xcaeeb8, 0x8b1c8129u, 0xf941c129u),
+        Triple(0xcaeec8, 0x1e661000u, 0x1408c18eu),
+        Triple(0xcaeecc, 0x97e6600au, 0x97ee7234u),
+        Triple(0xcaeed0, 0xfc1b83a0u, 0x1408c190u),
+        // Build a dedicated stock visibility icon and button for this row.
+        Triple(0xcaef48, 0x97e8d6c4u, 0x97e59428u),
+        Triple(0xcaef4c, 0xa9460740u, 0x1408c175u),
+        Triple(0xcaef84, 0x97e8d503u, 0x97efc4bfu),
+        Triple(0xcaef88, 0xf81e83a0u, 0x1408c16eu),
+        // Keep mask, Show, Select and Delete on a separate width-bounded line.
+        Triple(0xcaf098, 0xd28000c2u, 0xd2800102u),
+        Triple(0xcaf0b0, 0xf85e83a0u, 0x1408c0f4u),
+        Triple(0xcaf0d8, 0xd28000c0u, 0xd2800100u),
+        Triple(0xcaf0f4, 0x91408764u, 0x9140a764u),
+        Triple(0xcaf0f8, 0xf9475484u, 0xf9444484u),
+        // Place the original key name above the actions and allow it to wrap.
+        Triple(0xcaf14c, 0xf85d83a0u, 0x1408c0d9u),
+        Triple(0xcaf180, 0x97e59180u, 0x97e59186u),
+        Triple(0xcaf188, 0xf964bf60u, 0xf964bb60u),
+        Triple(0xcaf194, 0x9140a760u, 0x91408760u),
+        Triple(0xcaf198, 0xf9444400u, 0xf9475400u),
+        Triple(0xcaf1ac, 0x91408763u, 0x91408f63u),
+        Triple(0xcaf1b0, 0xf9475c63u, 0xf9463863u),
+        // Distinguish an explicit reveal from selection using the tapped closure.
+        Triple(0xcaf3dc, 0xb8007020u, 0x1408c06du),
         // Use the stock Select label and check icon for the row's selection.
         Triple(0xcaef94, 0x9140f762u, 0x9140df62u),
         Triple(0xcaef98, 0xf9428842u, 0xf940a042u),

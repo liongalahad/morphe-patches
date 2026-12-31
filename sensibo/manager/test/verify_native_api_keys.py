@@ -38,6 +38,9 @@ sources = {
     "android/app/AlertDialog": """import java.util.function.*;
 public class AlertDialog {
  public static AlertDialog shown;
+ public CharSequence message;
+ public String positive;
+ public boolean secure;
  private Activity owner;
  private Consumer<AlertDialog> dismissed;
  private BiConsumer<AlertDialog,Integer> allowed;
@@ -46,16 +49,16 @@ public class AlertDialog {
  public void setOnDismissListener(Consumer<AlertDialog> callback){dismissed=callback;}
  public void show(){shown=this;}
  public void dismiss(){shown=null;if(dismissed!=null)dismissed.accept(this);}
- public void confirm(){allowed.accept(this,0);dismiss();}
+ public void confirm(){if(allowed!=null)allowed.accept(this,0);dismiss();}
  public AlertDialog getWindow(){return this;}
- public void addFlags(int flags){assert flags==1;}
+ public void addFlags(int flags){assert flags==1;secure=true;}
  public static class Builder {
   private final AlertDialog dialog=new AlertDialog();
   public Builder(Activity owner){}
   public Builder setTitle(String s){return this;}
-  public Builder setMessage(String s){return this;}
+  public Builder setMessage(CharSequence s){dialog.message=s;return this;}
   public Builder setNegativeButton(String s,Object o){return this;}
-  public Builder setPositiveButton(String s,BiConsumer<AlertDialog,Integer> callback){dialog.allowed=callback;return this;}
+  public Builder setPositiveButton(String s,BiConsumer<AlertDialog,Integer> callback){dialog.positive=s;dialog.allowed=callback;return this;}
   public AlertDialog create(){return dialog;}
   public AlertDialog show(){dialog.show();return dialog;}
  }
@@ -81,9 +84,12 @@ class CredentialStore {
 public class ApiKeyFixture {
  static boolean wiped(byte[] key){for(byte value:key)if(value!=0)return false;return true;}
  static void offer(byte[] key) throws Exception {
-  var selection=NativeApiKeys.class.getDeclaredMethod("offer",byte[].class);
+  dispatch(key,false);
+ }
+ static void dispatch(byte[] key,boolean reveal) throws Exception {
+  var selection=NativeApiKeys.class.getDeclaredMethod("offer",byte[].class,boolean.class);
   selection.setAccessible(true);
-  selection.invoke(null,(Object)key);
+  selection.invoke(null,key,reveal);
  }
  public static void main(String[] args) throws Exception {
   var owner=new Activity();
@@ -111,6 +117,22 @@ public class ApiKeyFixture {
   offer(selected); Handler.run(); AlertDialog.shown.confirm();
   assert wiped(selected) && Arrays.equals(fake,CredentialStore.saved);
 
+  // Each explicit preview is independent. Hide, Back and leaving the app
+  // dismiss and zero its display buffer while preserving the local selection.
+  for(int closing=0;closing<3;closing++) {
+   byte[] preview = new byte[512]; Arrays.fill(preview, (byte)'z');
+   dispatch(preview,true); Handler.run();
+   AlertDialog dialog=AlertDialog.shown;
+   assert dialog!=null && dialog.secure && dialog.positive.equals("Hide");
+   CharSequence display=dialog.message;
+   assert display.length()==512 && wiped(preview);
+   for(int i=0;i<display.length();i++)assert display.charAt(i)=='z';
+   if(closing==0) dialog.confirm();
+   else if(closing==1) dialog.dismiss();
+   else NativeApiKeys.stop(owner);
+   assert AlertDialog.shown==null && Arrays.equals(fake,CredentialStore.saved);
+   for(int i=0;i<display.length();i++)assert display.charAt(i)==0;
+  }
   NativeApiKeys.clear(owner,()->{});
   AlertDialog.shown.dismiss();
   assert Arrays.equals(fake,CredentialStore.saved);
@@ -130,4 +152,4 @@ with tempfile.TemporaryDirectory() as directory:
     controller = Path(__file__).resolve().parents[1] / "android/NativeApiKeys.java"
     subprocess.run(["javac", "-d", root, controller, *root.rglob("*.java")], check=True)
     subprocess.run(["java", "-ea", "-cp", root, "app.sensibo.morphe.key.ApiKeyFixture"], check=True)
-print("Native key controller: explicit select, cancel, save failure, secure handoff and local clear passed.")
+print("Native key controller: explicit select, cancel, save failure, secure handoff, protected reveal, Hide/Back/background dismissal and local clear passed.")

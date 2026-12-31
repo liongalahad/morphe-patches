@@ -30,3 +30,88 @@ choose_key:
 done:
     mov x0,x22
     ret
+
+/* A transient Dart array roots [Delete, reveal callback, Text(name)] across
+ * the stock widget allocation safepoints. Only Widgets enter the rendered
+ * child lists. These leaf paths allocate nothing and retain no native roots. */
+.org 0x80
+row_actions:
+    ldur x0,[x29,#-40]
+    ldur w0,[x0,#15]    // Delete button
+    stur w0,[x2,#27]
+    ldur x0,[x29,#-56]  // Select button
+    stur w0,[x2,#23]
+    ldur x0,[x29,#-24]  // Reveal button
+    stur w0,[x2,#19]
+    b actions_ready
+.org 0xb0
+row_name:
+    ldur x0,[x29,#-40]
+    ldur w0,[x0,#23]    // Text(name), directly constrained by the Column
+    b name_ready
+
+/* Set up a separate Context for the reveal action. Its null parent marks an
+ * explicit preview; the existing Select closure keeps its original parent.
+ * Allocation calls stay at existing Dart safepoints in the stock function. */
+.org 0xd0
+prepare_reveal_callback:
+    stur w22,[x0,#11]
+    ldur x16,[x29,#-16]
+    ldur w16,[x16,#15]
+    stur w16,[x0,#15]
+    mov x3,x0
+    add x1,x27,#0x3d,lsl #12
+    ldr x1,[x1,#1312]
+    mov x2,#0x40
+    str x22,[x15]
+    b allocate_reveal_callback
+.org 0x100
+prepare_mask:
+    mov x1,x9
+    mov x2,#12           // Six bullets, independent of secret length.
+    b multiply_mask
+.org 0x110
+save_mask:
+    stur x0,[x29,#-24]
+    fmov d0,#16.0
+    stur d0,[x29,#-72]
+    b allocate_mask_style
+.org 0x120
+prepare_reveal_icon:
+    add x16,x27,#0x4c,lsl #12
+    ldr x16,[x16,#0x998]  // Material visibility icon from the password field.
+    stur w16,[x0,#11]
+    stur x0,[x29,#-24]
+    str x22,[x15]
+    b allocate_reveal_button
+.org 0x140
+finish_reveal_button:
+    ldur x3,[x29,#-40]
+    ldur w16,[x3,#19]
+    stur w16,[x0,#59]    // onPressed
+    add x16,x22,#0x30
+    stur w16,[x0,#79]
+    add x16,x27,#0xa,lsl #12
+    ldr x16,[x16,#0xf70] // Show
+    stur w16,[x0,#83]
+    ldur x16,[x29,#-24]
+    stur w16,[x0,#31]    // icon
+    add x16,x27,#0x24,lsl #12
+    ldr x16,[x16,#344]
+    stur w16,[x0,#111]
+    stur x0,[x29,#-24]
+    b reveal_button_ready
+.org 0x190
+choose_mode:
+    ldr x2,[x29,#16]
+    ldur w2,[x2,#31]
+    add x2,x2,x28,lsl #32
+    ldur w2,[x2,#11]
+    cmp w2,w22
+    cset w2,eq
+    b dispatch_key
+
+.org 0x1b0
+row_parts:
+    stur x2,[x29,#-40]
+    b parts_ready

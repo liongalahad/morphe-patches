@@ -23,7 +23,7 @@ static int app_library(struct dl_phdr_info *info, size_t size, void *data) {
     return 1;
 }
 
-static void select_key(const jbyte *key, jint size) {
+static void select_key(const jbyte *key, jint size, jint reveal) {
     if(!key || size<1 || size>512) return;
     for(jint i=0; i<size; ++i) if(key[i]<33 || key[i]>126) return;
     JNIEnv *env=0;
@@ -32,7 +32,7 @@ static void select_key(const jbyte *key, jint size) {
     jbyteArray value=(*env)->NewByteArray(env,size);
     if(value) {
         (*env)->SetByteArrayRegion(env,value,0,size,key);
-        if(!(*env)->ExceptionCheck(env)) (*env)->CallStaticVoidMethod(env,bridge,choose,value);
+        if(!(*env)->ExceptionCheck(env)) (*env)->CallStaticVoidMethod(env,bridge,choose,value,(jboolean)(reveal!=0));
         (*env)->DeleteLocalRef(env,value);
     }
     if((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
@@ -48,7 +48,7 @@ JNIEXPORT jboolean JNICALL Java_app_sensibo_morphe_key_NativeApiKeys_install(JNI
     if((*env)->GetJavaVM(env,&vm)!=JNI_OK) return JNI_FALSE;
     if(!bridge) bridge=(*env)->NewGlobalRef(env,cls);
     if(!bridge) return JNI_FALSE;
-    choose=(*env)->GetStaticMethodID(env,bridge,"offer","([B)V");
+    choose=(*env)->GetStaticMethodID(env,bridge,"offer","([BZ)V");
     if(!choose) return JNI_FALSE;
     __atomic_store_n((uintptr_t *)(base+0xee0090),(uintptr_t)select_key,__ATOMIC_RELEASE);
     return JNI_TRUE;
