@@ -172,3 +172,87 @@ def verify_key_layout():
 
 verify_key_layout()
 print("Native key layout uses separate name and masked-action lines with distinct Show, Select and Delete controls.")
+
+
+def verify_picker_transitions():
+    from unicorn.arm64_const import UC_ARM64_REG_X2, UC_ARM64_REG_X27, UC_ARM64_REG_X28
+    machine = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+    for address, size in ((0x60b000, 0x1000), (0xedf000, 0x2000), (0xa98000,0x2000), (0xb23000,0x1000)):
+        machine.mem_map(address, size)
+        machine.mem_write(address, code[address:address+size])
+    pool = 0x3000000
+    machine.mem_map(pool, 0x30000)
+    machine.reg_write(UC_ARM64_REG_X27, pool)
+    machine.reg_write(UC_ARM64_REG_X28, 0)
+    null = pool + 0x101
+    machine.reg_write(UC_ARM64_REG_X22, null)
+    navigator = pool + 0x301
+    stack = pool + 0x23000
+    machine.reg_write(UC_ARM64_REG_X15, stack)
+    machine.reg_write(UC_ARM64_REG_SP, stack+4096)
+    def write32(address,value):
+        machine.mem_write(address,struct.pack("<I",value))
+    def write64(address,value):
+        machine.mem_write(address,struct.pack("<Q",value))
+    def entry(base, route_name, lifecycle):
+        item=pool+base+1
+        route,settings,text,state=[item+128*i for i in range(1,5)]
+        write32(item+7,route)
+        write32(item+19,state)
+        write64(state+7,lifecycle)
+        write32(route+19,settings)
+        write32(settings+7,text if route_name is not None else null)
+        if route_name is not None:
+            write32(text-1,94<<12)
+            write32(text+7,len(route_name)*2)
+            machine.mem_write(text+15,route_name)
+        return item
+    active=entry(0x1000,b"/api_keys",10)
+    popped=entry(0x1400,b"/api_keys",11)
+    main=entry(0x1800,b"/settings",10)
+    modal=entry(0x1c00,None,10)
+    near=entry(0x2000,b"/api_keyz",10)
+    write64(pool+0xa7e0,active+3*128)
+    invoke=0xee0100
+    write64(0xee0090,invoke)
+    write32(invoke,0xd65f03c0)
+    events=[]
+    def notify(uc,address,size,user):
+        events.append(uc.reg_read(UC_ARM64_REG_X2))
+    machine.hook_add(UC_HOOK_CODE,notify,begin=invoke,end=invoke)
+    for previous,current,expected in (
+        (main,active,[6]), (active,active,[]), (active,modal,[6]),
+        (popped,main,[7]), (null,main,[]), (popped,null,[7]),
+    ):
+        events.clear()
+        write32(navigator+83,previous)
+        machine.reg_write(UC_ARM64_REG_X1,navigator)
+        machine.reg_write(UC_ARM64_REG_X0,current)
+        machine.emu_start(0x60bde0,0x60bde4,count=1000)
+        assert events==expected, (events,expected)
+        assert struct.unpack("<I",machine.mem_read(navigator+83,4))[0]==current
+        assert machine.reg_read(UC_ARM64_REG_X0)==current and machine.reg_read(UC_ARM64_REG_X1)==navigator
+        assert machine.reg_read(UC_ARM64_REG_X15)==stack and machine.reg_read(UC_ARM64_REG_SP)==stack+4096
+
+    # API key lifecycle does not depend on the name of any navigator route.
+    events.clear()
+    machine.emu_start(0xa98ff0,0xa98ff4,count=500)
+    assert events==[3] and machine.reg_read(UC_ARM64_REG_X0)==null
+    for state_id,expected in ((0x12fb,[]),(0x12fc,[5])):
+        events.clear()
+        element=pool+0x3001
+        state=pool+0x3301
+        write32(state-1,state_id<<12)
+        write32(state+15,element)
+        write32(element+63,state)
+        machine.reg_write(UC_ARM64_REG_X1,element)
+        machine.reg_write(UC_ARM64_REG_X2,state)
+        machine.emu_start(0xb23a20,0xb23a28,count=500)
+        assert events==expected
+        assert machine.reg_read(UC_ARM64_REG_X2)==state
+        assert struct.unpack("<I",machine.mem_read(state+15,4))[0]==null
+        assert struct.unpack("<I",machine.mem_read(element+63,4))[0]==null
+
+
+verify_picker_transitions()
+print("Picker init, exact-class disposal, modal covering and route restoration passed.")

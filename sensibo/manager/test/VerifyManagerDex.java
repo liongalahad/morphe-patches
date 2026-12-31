@@ -57,6 +57,11 @@ public final class VerifyManagerDex {
         requireCalls(apk.get("KeyDialog.create"), "KeyDialog.label", "KeyDialog.button", "KeyDialog.rounded",
                 "Landroid/widget/ScrollView;.addView");
         requireCalls(apk.get("NativeApiKeys.present"), "KeyDialog.create", "Landroid/view/Window;.addFlags");
+        requireCalls(apk.get("NativeApiKeys.updateFooter"), "KeyPickerFooter.show", "CredentialStore.isSet");
+        requireCalls(apk.get("NativeApiKeys.routeChanged"), "Landroid/os/Handler;.post");
+        assert instructions(apk.get("MorpheSettings.onCreate")).stream().noneMatch(i ->
+                i instanceof ReferenceInstruction r && r.getReference() instanceof StringReference name
+                && name.getString().equals("Clear saved API key"));
         requireCalls(apk.get("NativeApiKeys.clear"), "KeyDialog.create");
         requireCalls(apk.get("MorpheSettings.refreshKeyStatus"), "ActiveKey.refresh", "Landroid/widget/TextView;.setText");
         requireCalls(apk.get("NativeApiKeys.matches"), "NativeApiKeys.valid", "ActiveKey.match");

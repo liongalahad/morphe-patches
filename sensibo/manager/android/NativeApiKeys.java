@@ -19,10 +19,22 @@ public final class NativeApiKeys {
     private static final Uri ROUTE = Uri.parse("sensibo:///deeplink/api_keys");
     private static WeakReference<Activity> host = new WeakReference<>(null);
     private static AlertDialog confirmation;
+    private static final int SHOWN = 3, LEFT = 5, COVERED = 6, UNCOVERED = 7;
+    private static KeyPickerFooter footer;
+    private static boolean returnToMorphe;
+    private static boolean reopenAfterPop;
+    private static boolean pickerVisible;
+    private static int coveringRoutes;
+    private static boolean resumed;
     private static boolean installed;
     private NativeApiKeys() {}
 
     static void attach(Activity activity) {
+        removeFooter();
+        pickerVisible = false;
+        resumed = false;
+        reopenAfterPop = false;
+        returnToMorphe = false;
         host = new WeakReference<>(activity);
         MAIN.post(() -> installWhenReady(activity, 0));
     }
@@ -48,18 +60,77 @@ public final class NativeApiKeys {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try {
             owner.startActivity(intent);
+            if (owner instanceof MorpheSettings) returnToMorphe = true;
         } catch (ActivityNotFoundException | SecurityException failed) {
             toast(owner, "Could not open Sensibo API keys.");
         }
     }
 
     public static void resume(Activity activity) {
-        if (host.get() == activity) ActiveKey.refresh(activity);
+        if (host.get() == activity) {
+            resumed = true;
+            ActiveKey.refresh(activity);
+            updateFooter(activity);
+        }
         if (!installed && host.get() == activity) installWhenReady(activity, 40);
     }
 
     public static void stop(Activity activity) {
+        if (host.get() == activity) {
+            resumed = false;
+            removeFooter();
+        }
         if (confirmation != null && confirmation.getOwnerActivity() == activity) confirmation.dismiss();
+    }
+
+    // The picker mounts and unmounts independently of its route name. A modal
+    // covers it temporarily. Only disposal returns to the originating
+    // settings screen.
+    private static void routeChanged(int event) {
+        Activity owner = host.get();
+        if (owner != null) MAIN.post(() -> {
+            if (host.get() != owner || owner.isFinishing() || owner.isDestroyed()) return;
+            if (event == SHOWN || event == LEFT) coveringRoutes = 0;
+            else if (event == COVERED) coveringRoutes++;
+            else if (event == UNCOVERED && coveringRoutes > 0) coveringRoutes--;
+            pickerVisible = event != LEFT && coveringRoutes == 0;
+            updateFooter(owner);
+            if (event != LEFT) return;
+            if (reopenAfterPop) {
+                reopenAfterPop = false;
+                open(owner);
+            } else if (returnToMorphe) {
+                returnToMorphe = false;
+                MorpheSettings.open(owner, "Morphe");
+            }
+        });
+    }
+
+    private static void updateFooter(Activity owner) {
+        if (resumed && pickerVisible && new CredentialStore(owner).isSet()) {
+            if (footer == null) footer = KeyPickerFooter.show(owner, () -> clear(owner, () -> {
+                ActiveKey.refresh(owner);
+                updateFooter(owner);
+                refreshPicker(owner);
+            }));
+        } else {
+            removeFooter();
+        }
+    }
+
+    private static void removeFooter() {
+        if (footer != null) {
+            footer.remove();
+            footer = null;
+        }
+    }
+
+    private static void refreshPicker(Activity owner) {
+        MAIN.post(() -> {
+            if (host.get() != owner || owner.isFinishing() || owner.isDestroyed() || !pickerVisible) return;
+            reopenAfterPop = true;
+            owner.onBackPressed();
+        });
     }
 
     static boolean valid(byte[] key) {
@@ -101,13 +172,7 @@ public final class NativeApiKeys {
                         new CredentialStore(owner).save(key);
                         ActiveKey.refresh(owner);
                         ActiveKey.match(owner, key, name);
-                        // The stock deep link pushes a route. Replace the old list
-                        // so Back cannot return to rows rendered before the switch.
-                        MAIN.post(() -> {
-                            if (host.get() != owner || owner.isFinishing() || owner.isDestroyed()) return;
-                            owner.onBackPressed();
-                            open(owner);
-                        });
+                        refreshPicker(owner);
                         toast(owner, "Sensibo API key saved.");
                     } catch (Exception failed) {
                         toast(owner, "Could not securely store the key.");
@@ -137,7 +202,8 @@ public final class NativeApiKeys {
     }
 
     static void clear(Activity owner, Runnable refresh) {
-        KeyDialog.create(owner, "Clear the saved Sensibo API key?",
+        if (confirmation != null) return;
+        AlertDialog dialog = KeyDialog.create(owner, "Clear the saved Sensibo API key?",
             "This removes the key from Morphe on this device.", "Clear", () -> {
                 try {
                     new CredentialStore(owner).clear();
@@ -146,7 +212,16 @@ public final class NativeApiKeys {
                 } catch (Exception failed) {
                     toast(owner, "Could not clear the saved key.");
                 }
-            }, true).show();
+            }, true);
+        dialog.setOnDismissListener(ignored -> {
+            if (confirmation == dialog) confirmation = null;
+        });
+        try {
+            dialog.show();
+            confirmation = dialog;
+        } catch (WindowManager.BadTokenException closed) {
+            // The picker was closed before its confirmation could be displayed.
+        }
     }
 
     private static void toast(Activity owner, String message) {

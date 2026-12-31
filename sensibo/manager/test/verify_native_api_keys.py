@@ -86,6 +86,17 @@ public class AlertDialog {
   public AlertDialog show(){dialog.show();return dialog;}
  }
 }""",
+    "app/sensibo/morphe/key/MorpheSettings": """import android.app.Activity;
+class MorpheSettings extends Activity {
+ static int returns;
+ static void open(Activity owner,String title) {assert title.equals("Morphe");returns++;}
+}""",
+    "app/sensibo/morphe/key/KeyPickerFooter": """import android.app.Activity;
+class KeyPickerFooter {
+ static Runnable action;
+ static KeyPickerFooter show(Activity owner,Runnable clear) {assert action==null;action=clear;return new KeyPickerFooter();}
+ void remove(){assert action!=null;action=null;}
+}""",
     "app/sensibo/morphe/key/KeyDialog": """import android.app.*;
 class KeyDialog {
  static AlertDialog create(Activity owner,String title,CharSequence message,String action,Runnable accept,boolean cancel) {
@@ -129,6 +140,10 @@ public class ApiKeyFixture {
   selection.setAccessible(true);
   selection.invoke(null,key,reveal,"Bedroom");
  }
+ static void route(int event) throws Exception {
+  var changed=NativeApiKeys.class.getDeclaredMethod("routeChanged",int.class);
+  changed.setAccessible(true);changed.invoke(null,event);Handler.run();
+ }
  public static void main(String[] args) throws Exception {
   var owner=new Activity();
   NativeApiKeys.attach(owner); // Called from constructor before ContextWrapper has a base.
@@ -137,6 +152,13 @@ public class ApiKeyFixture {
   Handler.run(); // No native bridge in this host fixture.
   NativeApiKeys.open(owner);
   assert owner.started;
+  route(3);assert KeyPickerFooter.action!=null;
+  route(6);assert KeyPickerFooter.action==null;
+  route(7);assert KeyPickerFooter.action!=null;
+  route(5);assert KeyPickerFooter.action==null && MorpheSettings.returns==0;
+  var settings=new MorpheSettings();settings.attached=true;
+  NativeApiKeys.open(settings);route(3);
+
   byte[] fake={'a','b','c'};
   byte[] invalid={'a',' ','b'};
   offer(invalid);
@@ -148,6 +170,7 @@ public class ApiKeyFixture {
   NativeApiKeys.stop(owner);
   assert wiped(dismissal) && AlertDialog.shown==null && CredentialStore.saved[0]=='o';
 
+  NativeApiKeys.resume(owner);
   CredentialStore.fail=true;
   byte[] failed=fake.clone();
   offer(failed); Handler.run(); AlertDialog.shown.confirm();
@@ -159,6 +182,7 @@ public class ApiKeyFixture {
   assert ActiveKey.refresh(owner).equals("In use: Bedroom");
   Handler.run(); // Refresh the stock picker after a successful save.
   assert owner.popped;
+  route(5);assert MorpheSettings.returns==0;route(3);
   assert !ActiveKey.match(owner, new byte[]{'z'}, "Bedroom");
   // A cold start reuses the label only with the exact encrypted record.
   var reset=ActiveKey.class.getDeclaredMethod("reset",String.class);reset.setAccessible(true);
@@ -171,6 +195,7 @@ public class ApiKeyFixture {
   assert ActiveKey.refresh(owner).equals("In use: Recovered name");
   offer(fake.clone());Handler.run();AlertDialog.shown.confirm();Handler.run();
   assert ActiveKey.refresh(owner).equals("In use: Bedroom");
+  route(5);route(3);
   assert ActiveKey.match(owner, fake, "Renamed");
   assert ActiveKey.refresh(owner).equals("In use: Renamed");
   assert ActiveKey.match(owner, fake, "name abc");
@@ -197,12 +222,15 @@ public class ApiKeyFixture {
    assert AlertDialog.shown==null && Arrays.equals(fake,CredentialStore.saved);
    for(int i=0;i<display.length();i++)assert display.charAt(i)==0;
   }
-  NativeApiKeys.clear(owner,()->{});
-  AlertDialog.shown.dismiss();
-  assert Arrays.equals(fake,CredentialStore.saved);
-  NativeApiKeys.clear(owner,()->{});
-  AlertDialog.shown.confirm();
-  assert CredentialStore.saved==null;
+  NativeApiKeys.resume(owner);
+  KeyPickerFooter.action.run(); AlertDialog.shown.dismiss();
+  assert Arrays.equals(fake,CredentialStore.saved) && KeyPickerFooter.action!=null;
+  KeyPickerFooter.action.run(); AlertDialog.shown.confirm(); Handler.run();
+  assert CredentialStore.saved==null && KeyPickerFooter.action==null;
+  route(5);route(3);
+  assert MorpheSettings.returns==0 && KeyPickerFooter.action==null;
+  route(5);assert MorpheSettings.returns==1;
+  route(5);assert MorpheSettings.returns==1;
   assert ActiveKey.refresh(owner).equals("No key selected");
  }
 }""",

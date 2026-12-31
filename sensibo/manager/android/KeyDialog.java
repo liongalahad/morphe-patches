@@ -82,7 +82,7 @@ final class KeyDialog {
         return view;
     }
 
-    private static Button button(Activity owner, String text, int color) {
+    static Button button(Activity owner, String text, int color) {
         Button button = new Button(owner);
         button.setText(text);
         button.setTextSize(14);
@@ -102,14 +102,14 @@ final class KeyDialog {
         return Typeface.createFromAsset(owner.getAssets(), "flutter_assets/lib/assets/fonts/Montserrat-" + weight + ".ttf");
     }
 
-    private static GradientDrawable rounded(Activity owner, int color, int radius) {
+    static GradientDrawable rounded(Activity owner, int color, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(owner, radius));
         return shape;
     }
 
-    private static int dp(Activity owner, int value) {
+    static int dp(Activity owner, int value) {
         return Math.round(value * owner.getResources().getDisplayMetrics().density);
     }
 }

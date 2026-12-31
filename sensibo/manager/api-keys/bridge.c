@@ -9,6 +9,8 @@ static JavaVM *vm;
 static jclass bridge;
 static jmethodID choose;
 static jmethodID matches;
+static jmethodID route;
+static int picker_live;
 
 static int app_library(struct dl_phdr_info *info, size_t size, void *data) {
     (void)size;
@@ -42,13 +44,20 @@ static jstring display_name(JNIEnv *env, uintptr_t tagged) {
 
 static jint select_key(const jbyte *key, jint size, jint mode, uintptr_t unused, uintptr_t name) {
     (void)unused;
-    if(!key || size<1 || size>512) return 0;
-    for(jint i=0; i<size; ++i) if(key[i]<33 || key[i]>126) return 0;
+    int route_event=mode>=3 && mode<=7;
+    if(mode==3) __atomic_store_n(&picker_live,1,__ATOMIC_RELAXED);
+    if(mode==5) __atomic_store_n(&picker_live,0,__ATOMIC_RELAXED);
+    if(mode>=6 && !__atomic_load_n(&picker_live,__ATOMIC_RELAXED)) return 0;
+    if(!route_event) {
+        if(!key || size<1 || size>512) return 0;
+        for(jint i=0; i<size; ++i) if(key[i]<33 || key[i]>126) return 0;
+    }
     JNIEnv *env=0;
     jint state=(*vm)->GetEnv(vm,(void **)&env,JNI_VERSION_1_6);
     if(state!=JNI_OK && (state!=JNI_EDETACHED || (*vm)->AttachCurrentThread(vm,(void **)&env,0)!=JNI_OK)) return 0;
     jint active=0;
-    jbyteArray value=(*env)->NewByteArray(env,size);
+    if(route_event) (*env)->CallStaticVoidMethod(env,bridge,route,mode);
+    jbyteArray value=route_event ? 0 : (*env)->NewByteArray(env,size);
     if(value) {
         (*env)->SetByteArrayRegion(env,value,0,size,key);
         jstring label=0;
@@ -76,7 +85,8 @@ JNIEXPORT jboolean JNICALL Java_app_sensibo_morphe_key_NativeApiKeys_install(JNI
     if(!bridge) return JNI_FALSE;
     choose=(*env)->GetStaticMethodID(env,bridge,"offer","([BZLjava/lang/String;)V");
     matches=(*env)->GetStaticMethodID(env,bridge,"matches","([BLjava/lang/String;)Z");
-    if(!choose || !matches) return JNI_FALSE;
+    route=(*env)->GetStaticMethodID(env,bridge,"routeChanged","(I)V");
+    if(!choose || !matches || !route) return JNI_FALSE;
     __atomic_store_n((uintptr_t *)(base+0xee0090),(uintptr_t)select_key,__ATOMIC_RELEASE);
     return JNI_TRUE;
 }

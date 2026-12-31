@@ -11,6 +11,10 @@ internal fun patchNativeApiKeys() {
     val bytes = library.readBytes()
     val elf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
     val edits = listOf(
+        // Observe key picker navigation without changing unrelated routes.
+        Triple(0x60bde0, 0xb8053020u, 0x14234e3cu),
+        Triple(0xa98ff0, 0xaa1603e0u, 0x141119d8u),
+        Triple(0xb23a20, 0xb800f056u, 0x140eef50u),
         // Mount the original native API Keys widget on Android.
         Triple(0x80e49c, 0x91409b60u, 0xf943e760u),
         Triple(0x80e4a0, 0xf9428c00u, 0xd503201fu),

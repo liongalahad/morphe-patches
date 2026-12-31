@@ -180,3 +180,79 @@ finish_indicator:
     stur w0,[x2,#11]
     stur w1,[x2,#35]
     b indicator_ready
+
+// The native bridge forwards cover/pop events only while the picker widget
+// exists. Nothing here depends on the route name or retains a Dart object.
+.balign 16
+.global key_route_transition
+key_route_transition:
+    ldur w3,[x1,#0x53]
+    add x3,x3,x28,lsl #32
+    cmp w0,w3
+    b.eq commit_route
+    adrp x16,key_callback
+    add x16,x16,:lo12:key_callback
+    ldar x16,[x16]
+    cbz x16,commit_route
+    cmp w3,w22
+    b.eq commit_route
+    ldur w4,[x3,#0x13]
+    add x4,x4,x28,lsl #32
+    ldur x4,[x4,#7]
+    sub x4,x4,#1
+    cmp x4,#9
+    mov w2,#6            // Another route covers the old top.
+    mov w5,#7            // A route was popped, uncovering the previous page.
+    csel w2,w2,w5,ls
+    mov x9,sp
+    and x10,x15,#-16
+    mov sp,x10
+    stp x9,x15,[sp,#-32]!
+    stp x0,x1,[sp,#16]
+    blr x16
+    ldp x0,x1,[sp,#16]
+    ldp x9,x15,[sp],#32
+    mov sp,x9
+commit_route:
+    stur w0,[x1,#0x53]   // Original store; original write barrier follows.
+    b route_committed
+
+// Exact picker lifecycle, independent of the enclosing RouteSettings.name.
+.balign 16
+.global picker_mounted, picker_disposed
+picker_mounted:
+    mov w4,#3
+    bl picker_event
+    mov x0,x22
+    b picker_init_return
+picker_disposed:
+    ldur w6,[x2,#-1]
+    ubfx w6,w6,#12,#20
+    mov w7,#0x12fc     // ApiKeysWidget.createState's allocator tags 0x012fc21c.
+    cmp w6,w7
+    b.ne finish_dispose
+    mov w4,#5
+    bl picker_event
+finish_dispose:
+    stur w22,[x2,#15]
+    b picker_dispose_return
+
+picker_event:
+    adrp x16,key_callback
+    add x16,x16,:lo12:key_callback
+    ldar x16,[x16]
+    cbz x16,skip_picker_event
+    mov x9,sp
+    and x10,x15,#-16
+    mov sp,x10
+    stp x9,x15,[sp,#-48]!
+    stp x1,x2,[sp,#16]
+    str x30,[sp,#32]
+    mov w2,w4
+    blr x16
+    ldr x30,[sp,#32]
+    ldp x1,x2,[sp,#16]
+    ldp x9,x15,[sp],#48
+    mov sp,x9
+skip_picker_event:
+    ret
