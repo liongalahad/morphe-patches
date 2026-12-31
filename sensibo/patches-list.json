@@ -12,7 +12,7 @@
           "packageName": "com.sensibo.app",
           "name": "Sensibo",
           "description": null,
-          "apkFileType": null,
+          "apkFileType": "XAPK",
           "appIconColor": null,
           "signatures": null,
           "targets": [
@@ -42,7 +42,7 @@
           "packageName": "com.sensibo.app",
           "name": "Sensibo",
           "description": null,
-          "apkFileType": null,
+          "apkFileType": "XAPK",
           "appIconColor": null,
           "signatures": null,
           "targets": [
@@ -72,7 +72,7 @@
           "packageName": "com.sensibo.app",
           "name": "Sensibo",
           "description": null,
-          "apkFileType": null,
+          "apkFileType": "XAPK",
           "appIconColor": null,
           "signatures": null,
           "targets": [

@@ -2,6 +2,7 @@ package app.sensibo.morphe.schedule
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.PatchException
@@ -27,6 +28,7 @@ private const val activity = "Landroid/app/Activity;"
 internal const val stock = "179792a7ac91265ab631103c631f29fb5e34967ca48645557c9a092673872358"
 internal const val half = "0402359030832ebb3b6d78995bc198420b198ce71c9205dc48d525342e92c93b"
 internal val target = Compatibility(name = "Sensibo", packageName = "com.sensibo.app",
+    apkFileType = ApkFileType.XAPK,
     targets = listOf(AppTarget("3.8.24", mapOf(SupportedAbi.ARM64_V8A to 6029))))
 private val loader = object {}.javaClass.classLoader
 internal fun input(name: String) = loader.getResourceAsStream("extensions/$name")!!
@@ -72,9 +74,16 @@ internal fun stockDigest(bytes: ByteArray): String {
     return if (stockHash == stock) stockHash else withTextSize(0x937348)
 }
 
+internal fun sensiboLibrary(): java.io.File =
+    resourceFile("lib/arm64-v8a/libapp.so").also { library ->
+        if (!library.isFile) throw PatchException(
+            "The ARM64 library is missing. Select the full Sensibo 3.8.24 (6029) arm64-v8a XAPK " +
+                "from APKPure or an original APK that includes lib/arm64-v8a/libapp.so."
+        )
+    }
+
 private fun nativeChanges(automation: Boolean) {
-    val library = resourceFile("lib/arm64-v8a/libapp.so")
-    if (!library.isFile) throw PatchException("Include the ARM64 split with the original Sensibo 3.8.24 APK.")
+    val library = sensiboLibrary()
     val bytes = library.readBytes()
     val hash = stockDigest(bytes)
     if (hash != stock && !(automation && hash == half))

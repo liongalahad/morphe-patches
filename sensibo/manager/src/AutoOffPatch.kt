@@ -25,8 +25,7 @@ val autoOff = patch(name = "Phone Auto Off",
     dependsOn(sharedSettings)
     extendWith("extensions/auto-off.mpe")
     execute {
-        val library = resourceFile("lib/arm64-v8a/libapp.so")
-        if (!library.isFile) throw PatchException("Include the original Sensibo ARM64 split.")
+        val library = sensiboLibrary()
         val digest = stockDigest(library.readBytes())
         if (digest != stock && digest != half) throw PatchException("Use original Sensibo 3.8.24 (6029).")
         val so = resourceFile("lib/arm64-v8a/libmorphe_sensibo_auto_off.so", copy = false)
@@ -56,7 +55,7 @@ val autoOff = patch(name = "Phone Auto Off",
         }
     }
     finalize {
-        val lib = resourceFile("lib/arm64-v8a/libapp.so")
+        val lib = sensiboLibrary()
         val bytes = lib.readBytes()
         val elf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val code = autoOffCode

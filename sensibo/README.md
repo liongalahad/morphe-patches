@@ -1,6 +1,6 @@
 # Sensibo Climate React for Morphe
 
-This build targets com.sensibo.app 3.8.24 (6029), ARM64, Android 12L or later. Use the four original splits together. The included Manager bundle contains three selectable entries.
+This build targets com.sensibo.app 3.8.24 (6029), ARM64, Android 12L or later. Use the full [Sensibo 3.8.24 (6029) ARM64 XAPK](https://d.apkpure.net/b/XAPK/com.sensibo.app?versionCode=6029&nc=arm64-v8a&sv=26), an archive containing the original APK splits, or an original APK that includes `lib/arm64-v8a/libapp.so`. Select the complete file in Morphe Manager. APKPure also offers an `armeabi-v7a` variant with the same version and build number. The included Manager bundle contains three selectable entries.
 
 * **0.5°C Climate React slider** changes Celsius slider increments and the permitted temperature gap to 0.5°C. The automation extension is absent when this patch runs alone.
 * **enable climate react premium features** provides local power sync, scheduled Climate React and geofence actions with the user's API key. This entry also installs the Morphe settings row, API key editor, logger and schedule alarm integration. The account subscription and service entitlements are unchanged.

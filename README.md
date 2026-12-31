@@ -48,7 +48,7 @@ Use Linux, Python 3.10 or later, JDK 21, Clang, and AArch64 GNU binutils. On an 
 python build.py --version 1.3.0-beta.1 --work build/1.3.0-beta.1
 ```
 
-Use a fresh work directory. Use `--verify-only` to recheck an existing output. The build compiles both source trees into one Android and desktop Morphe `.mpp` under `patches/build/libs/` and generates `patches-list.json` and `patches-bundle.json` in the work directory. It verifies the extension DEX files, application compatibility, patch counts, defaults and options against the app catalogues. Building the bundle needs no Sensibo APK, account credentials or signing key. Testing application to Sensibo requires local copies of its four original APK splits.
+Use a fresh work directory. Use `--verify-only` to recheck an existing output. The build compiles both source trees into one Android and desktop Morphe `.mpp` under `patches/build/libs/` and generates `patches-list.json` and `patches-bundle.json` in the work directory. It verifies the extension DEX files, application compatibility, patch counts, defaults and options against the app catalogues. Building the bundle needs no Sensibo APK, account credentials or signing key. Testing application to Sensibo requires an original ARM64 package. The [Sensibo guide](sensibo/) links to the exact XAPK.
 
 ## Legacy feeds and releases
 

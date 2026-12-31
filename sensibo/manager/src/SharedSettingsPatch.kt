@@ -16,8 +16,7 @@ private const val pageName = "app.sensibo.morphe.key.MorpheSettings"
 internal val sharedSettings = patch {
     extendWith("extensions/credential.mpe")
     execute {
-        val library = resourceFile("lib/arm64-v8a/libapp.so")
-        if (!library.isFile) throw PatchException("Include the original Sensibo ARM64 split.")
+        val library = sensiboLibrary()
         val bytes = library.readBytes()
         val digest = stockDigest(bytes)
         if (digest != stock && digest != half) throw PatchException("Use original Sensibo 3.8.24 (6029).")
