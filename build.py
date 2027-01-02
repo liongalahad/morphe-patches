@@ -82,7 +82,8 @@ def verify(work, version, sources):
         bundle = bundle.rename(legacy_bundle)
     metadata = {
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
-        "description": "Beta patches for " + " and ".join(app_targets[source["package"]] for source in sources.values()) + ".",
+        "description": ("Beta patches for " if "-beta." in version else "Patches for ")
+        + " and ".join(app_targets[source["package"]] for source in sources.values()) + ".",
         "download_url": f"https://github.com/{SOURCE_REPOSITORY}/releases/download/v{version}/{bundle.name}",
         "signature_download_url": "",
         "version": version,

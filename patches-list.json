@@ -1,46 +1,29 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "patches": [
     {
-      "name": "Addon reordering",
-      "description": "Adds remote-friendly hold-OK reordering to Stremio's installed-addon list.",
+      "name": "0.5°C Climate React slider",
+      "description": "Step the Celsius sliders by 0.5°C and allow a 0.5°C gap between thresholds.",
       "default": true,
       "dependencies": [],
       "compatiblePackages": [
         {
-          "packageName": "com.stremio.one",
-          "name": "Stremio Android TV",
+          "packageName": "com.sensibo.app",
+          "name": "Sensibo",
           "description": null,
-          "apkFileType": "APK_REQUIRED",
-          "appIconColor": "#09090E",
-          "signatures": [
-            "7e6a979c968f771e3fbcf2c2e8718ce61e708d87caf91fc13e2d4c19a8022c6b"
-          ],
+          "apkFileType": "XAPK",
+          "appIconColor": null,
+          "signatures": null,
           "targets": [
             {
-              "version": "1.10.4",
+              "version": "3.8.24",
               "versionCodes": {
-                "ARMEABI_V7A": 31048580,
-                "X86": 32097156,
-                "ARM64_V8A": 33145732,
-                "X86_64": 34194308
+                "ARM64_V8A": 6029
               },
               "isExperimental": false,
-              "minSdk": 24,
-              "description": "Official Stremio Android TV 1.10.4 APK"
-            },
-            {
-              "version": "1.13.1",
-              "versionCodes": {
-                "ARMEABI_V7A": 102348577,
-                "X86": 103397153,
-                "ARM64_V8A": 104445729,
-                "X86_64": 105494305
-              },
-              "isExperimental": false,
-              "minSdk": 24,
-              "description": "Official Stremio Android TV 1.13.1 APK"
+              "minSdk": null,
+              "description": null
             }
           ]
         }
@@ -192,46 +175,29 @@
       "options": []
     },
     {
-      "name": "Multi-account",
-      "description": "Adds an Android TV account chooser with isolated login, library, addons, watch state, names, colors, and PINs.",
+      "name": "Phone Auto Off",
+      "description": "Adds a recurring phone-based Auto Off timer with your Sensibo API key. Turns off Climate React and the AC.",
       "default": true,
       "dependencies": [
-        "ResourcePatch"
+        "Patch"
       ],
       "compatiblePackages": [
         {
-          "packageName": "com.stremio.one",
-          "name": "Stremio Android TV",
+          "packageName": "com.sensibo.app",
+          "name": "Sensibo",
           "description": null,
-          "apkFileType": "APK_REQUIRED",
-          "appIconColor": "#09090E",
-          "signatures": [
-            "7e6a979c968f771e3fbcf2c2e8718ce61e708d87caf91fc13e2d4c19a8022c6b"
-          ],
+          "apkFileType": "XAPK",
+          "appIconColor": null,
+          "signatures": null,
           "targets": [
             {
-              "version": "1.10.4",
+              "version": "3.8.24",
               "versionCodes": {
-                "ARMEABI_V7A": 31048580,
-                "X86": 32097156,
-                "ARM64_V8A": 33145732,
-                "X86_64": 34194308
+                "ARM64_V8A": 6029
               },
               "isExperimental": false,
-              "minSdk": 24,
-              "description": "Official Stremio Android TV 1.10.4 APK"
-            },
-            {
-              "version": "1.13.1",
-              "versionCodes": {
-                "ARMEABI_V7A": 102348577,
-                "X86": 103397153,
-                "ARM64_V8A": 104445729,
-                "X86_64": 105494305
-              },
-              "isExperimental": false,
-              "minSdk": 24,
-              "description": "Official Stremio Android TV 1.13.1 APK"
+              "minSdk": null,
+              "description": null
             }
           ]
         }
@@ -272,46 +238,29 @@
       "options": []
     },
     {
-      "name": "Stremio side-by-side installation",
-      "description": "Installs the patched app separately as Stremio Morphe instead of replacing official Stremio.",
+      "name": "enable climate react premium features",
+      "description": "Adds local power sync, scheduled actions and geofencing using your Sensibo API key. Requires Android 12L or newer.",
       "default": true,
       "dependencies": [
-        "BytecodePatch"
+        "Patch"
       ],
       "compatiblePackages": [
         {
-          "packageName": "com.stremio.one",
-          "name": "Stremio Android TV",
+          "packageName": "com.sensibo.app",
+          "name": "Sensibo",
           "description": null,
-          "apkFileType": "APK_REQUIRED",
-          "appIconColor": "#09090E",
-          "signatures": [
-            "7e6a979c968f771e3fbcf2c2e8718ce61e708d87caf91fc13e2d4c19a8022c6b"
-          ],
+          "apkFileType": "XAPK",
+          "appIconColor": null,
+          "signatures": null,
           "targets": [
             {
-              "version": "1.10.4",
+              "version": "3.8.24",
               "versionCodes": {
-                "ARMEABI_V7A": 31048580,
-                "X86": 32097156,
-                "ARM64_V8A": 33145732,
-                "X86_64": 34194308
+                "ARM64_V8A": 6029
               },
               "isExperimental": false,
-              "minSdk": 24,
-              "description": "Official Stremio Android TV 1.10.4 APK"
-            },
-            {
-              "version": "1.13.1",
-              "versionCodes": {
-                "ARMEABI_V7A": 102348577,
-                "X86": 103397153,
-                "ARM64_V8A": 104445729,
-                "X86_64": 105494305
-              },
-              "isExperimental": false,
-              "minSdk": 24,
-              "description": "Official Stremio Android TV 1.13.1 APK"
+              "minSdk": null,
+              "description": null
             }
           ]
         }
