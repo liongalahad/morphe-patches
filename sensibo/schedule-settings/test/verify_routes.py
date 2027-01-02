@@ -145,7 +145,8 @@ for site,phone,cloud,no_cr in [(0xd0095c,0xd00a70,0xd00960,0xd00a70),
     run(site,phone,13,1,local=False) # exact phone-owned component on a cloud AC row
     run(site,no_cr,None,0,local=False,react=False)
 print("Phone switch, spoken label, ownership, both toggle states and rollback passed.")
-run(0xd029fc,0xd02a44,None,0,False)
+run(0xd029fc,0xd02a44,26,0,local=False) # an AC-only schedule falls through after the ownership check
+run(0xd029fc,0xd02a44,None,0,local=False,enabled=False) # disabling skips the key check
 print('APK ARM64 save, failure, delete, conversion, toggle, callback, return address and stack checks passed.')
 
 # Exercise the original Flutter enum callback, menu construction and the
