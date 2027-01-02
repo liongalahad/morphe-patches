@@ -1,10 +1,10 @@
-# NuvioTV Morphe Patches
+# Liongalahad Morphe Patches
 
-Morphe patches for the official NuvioTV Android TV application.
+Morphe patches for NuvioTV on Android TV and Sensibo on Android.
 
 ## Supported patches
 
-Official NuvioTV `1.1.1` (`com.nuvio.tv`, build 1081):
+NuvioTV 1.1.1 (`com.nuvio.tv`, build 1081)
 
 - Local Media
 - Local Downloads
@@ -12,28 +12,50 @@ Official NuvioTV `1.1.1` (`com.nuvio.tv`, build 1081):
 - Mark SDH Subtitles
 - Side-by-side installation
 
+Sensibo 3.8.24 (`com.sensibo.app`, build 6029, ARM64, Android 12L or later)
+
+- 0.5°C Climate React slider
+- Local Climate React power sync, schedules and geofence actions
+- Phone Auto Off
+
+See the [Sensibo guide](sensibo/) for setup and background permissions.
+
 ## Installation
 
-Open [Liongalahad TV Morphe Patches](https://morphe.software/add-source?github=liongalahad/morphe-patches) in Morphe Manager, or enter `github.com/liongalahad/morphe-patches` under **Sources → Add**. Existing source links remain valid.
+Open [Liongalahad Morphe Patches](https://morphe.software/add-source?github=liongalahad/morphe-patches) in Morphe Manager, or enter `github.com/liongalahad/morphe-patches` under **Sources → Add**. The shared source receives the combined bundle when it is released. At that release, previously saved NuvioTV and Stremio source links will point to the legacy NuvioTV-only bundle.
 
 ## Stremio support discontinued
 
-Stremio now offers native profiles and add-on reordering. The Stremio patch suite, including its side-by-side installation patch, has therefore been retired. Previous releases remain available; the next release will contain NuvioTV patches only.
+Stremio now offers native profiles and add-on reordering. The Stremio patches have been retired. Previous releases and source history remain available.
+
+## Build the combined bundle
+
+Use Linux, Python 3.10 or later, JDK 21, Clang, and AArch64 GNU binutils. On an x86-64 host, install an AArch64 GNU cross-toolchain with headers. Set these paths to your local build tools.
+
+| Variable | Build input |
+| --- | --- |
+| `MORPHE_DESKTOP_JAR` | Morphe Desktop 2.9.0 all-in-one JAR |
+| `ANDROID_PLATFORM_JAR` | Android SDK platform 37 `android.jar` |
+| `D8_JAR` | Android SDK build-tools 37 `lib/d8.jar` |
+| `KOTLIN_COMPILER_DIR` | Kotlin 2.4.21 compiler embeddable, stdlib, and compiler runtime dependency JARs |
+| `GSON_JAR` | Gson 2.13.2 |
+| `SMALI_CLASSPATH` | Smali 3.0.9 and runtime dependencies, e.g. a Java classpath ending in `/*` |
+| `MEDIA3_COMMON_AAR` | AndroidX Media3 Common 1.8.0 AAR |
+| `MEDIA3_DATASOURCE_AAR` | AndroidX Media3 DataSource 1.8.0 AAR |
+| `ANNOTATION_EXPERIMENTAL_AAR` | AndroidX Annotation Experimental 1.4.1 AAR |
+
+```sh
+python build.py --version 1.3.0-beta.1 --work build/1.3.0-beta.1
+```
+
+Use a fresh work directory. Use `--verify-only` to recheck an existing output. The build compiles both source trees into one Android and desktop Morphe `.mpp` under `patches/build/libs/` and generates `patches-list.json` and `patches-bundle.json` in the work directory. It verifies the extension DEX files, application compatibility, patch counts, defaults and options against the app catalogues. Building the bundle needs no Sensibo APK, account credentials or signing key. Testing application to Sensibo requires an original ARM64 package. The [Sensibo guide](sensibo/) links to the exact XAPK.
+
+## Legacy feeds and releases
+
+Use `python build.py --nuvio-only --version VERSION --work build/legacy` for the legacy NuvioTV-only artifact, `patches-VERSION-nuviotv.mpp`. This retains the original Gradle build. Use `--stage-only` to prepare the legacy Gradle work tree without compiling it. The legacy build requires the Android SDK platform 36, `ANDROID_HOME`, and the existing Morphe Maven package access or configured local Gradle plugin and patcher checkouts.
+
+Publish the combined `.mpp`, metadata and checksums to the shared repository. Point the legacy NuvioTV and Stremio feeds to the NuvioTV-only release asset. Match the catalogue and checksums to each feed's actual bundle. Verify the public combined release asset in Morphe Manager before marking the release verified. A stable NuvioTV release also requires physical Android TV acceptance.
 
 ## Development
 
-The [NuvioTV](nuviotv/) directory contains the patch code, app-specific tools and validation notes. Work on `dev` and report problems in the [issue tracker](https://github.com/liongalahad/morphe-patches/issues). Historical Stremio code remains in Git history.
-
-## Build the patch bundle
-
-Install Python 3.10 or later, JDK 21, and the Android SDK with platform 36. Set `JAVA_HOME` and `ANDROID_HOME`. Set `GITHUB_ACTOR` to your GitHub username and `GITHUB_TOKEN` to a token with `read:packages`. For builds with a populated Gradle cache, `MORPHE_GRADLE_PLUGIN_SRC` and `MORPHE_PATCHER_SRC` can point to compatible local checkouts.
-
-```text
-python build.py --version 1.2.1 --work build/1.2.1
-```
-
-The build uses the checked-out app sources and compiles one Android `.mpp` with Morphe's `buildAndroid` task. It verifies the NuvioTV extension and Android DEX, and checks package compatibility, unique patch names, defaults and options against the NuvioTV catalogue. `sources.json` defines the expected package and patch count for NuvioTV. If a change intentionally updates those expectations, refresh the relevant app's catalogue from its Gradle `:patches:generatePatchesList` task and update `sources.json` when the count changes. Run app-specific commands from the NuvioTV directory.
-
-The work directory receives `patches-list.json`, `patches-bundle.json` and the `.mpp` under `patches/build/libs/`. Use a fresh work directory for each build. GitHub Actions checks the Android bundle and runs the NuvioTV APK matrix for NuvioTV source changes.
-
-Publish the `.mpp`, `patches-bundle.json`, `patches-list.json`, and SHA-256 checksums as GitHub release assets. Use the Beta label in the release title and publish the beta metadata to this repository's `main` and `dev` feeds. Copy the metadata and checksums to NuvioTV's legacy `main` and `dev` feeds and the retired Stremio legacy `dev` feed (to prevent stale patch updates), using the same download URL in every copy. Confirm every active feed loads the same Android bundle. Removing the Beta label requires physical Android TV acceptance for NuvioTV.
+Work on `dev` and report problems in the [issue tracker](https://github.com/liongalahad/morphe-patches/issues). Application code and validation instructions live in [NuvioTV](nuviotv/) and [Sensibo](sensibo/).

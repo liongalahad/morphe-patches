@@ -1,6 +1,12 @@
 {
   "nuviotv": {
     "package": "com.nuvio.tv",
-    "patches": 5
+    "patches": 5,
+    "extensions": ["nuviotv"]
+  },
+  "sensibo": {
+    "package": "com.sensibo.app",
+    "patches": 3,
+    "extensions": ["credential", "legacy", "schedule-editor", "auto-off"]
   }
 }

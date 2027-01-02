@@ -1,0 +1,94 @@
+{
+  "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
+  "version": "6.0.0",
+  "patches": [
+    {
+      "name": "0.5°C Climate React slider",
+      "description": "Step the Celsius sliders by 0.5°C and allow a 0.5°C gap between thresholds.",
+      "default": true,
+      "dependencies": [],
+      "compatiblePackages": [
+        {
+          "packageName": "com.sensibo.app",
+          "name": "Sensibo",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": null,
+          "signatures": null,
+          "targets": [
+            {
+              "version": "3.8.24",
+              "versionCodes": {
+                "ARM64_V8A": 6029
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Phone Auto Off",
+      "description": "Adds a recurring phone-based Auto Off timer with your Sensibo API key. Turns off Climate React and the AC.",
+      "default": true,
+      "dependencies": [
+        "Patch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.sensibo.app",
+          "name": "Sensibo",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": null,
+          "signatures": null,
+          "targets": [
+            {
+              "version": "3.8.24",
+              "versionCodes": {
+                "ARM64_V8A": 6029
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "enable climate react premium features",
+      "description": "Adds local power sync, scheduled actions and geofencing using your Sensibo API key. Requires Android 12L or newer.",
+      "default": true,
+      "dependencies": [
+        "Patch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.sensibo.app",
+          "name": "Sensibo",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": null,
+          "signatures": null,
+          "targets": [
+            {
+              "version": "3.8.24",
+              "versionCodes": {
+                "ARM64_V8A": 6029
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    }
+  ]
+}
